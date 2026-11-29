@@ -80,9 +80,13 @@ const HEADERS = [
   VISIT_COUNT_HEADER,
   "ID",
   MANAGEMENT_HEADER,
-  EDIT_OBSERVATIONS_HEADER
+  EDIT_OBSERVATIONS_HEADER,
+  "VENTA FUERA DE ZONA"
 ];
-const HEADERS_WITHOUT_EDIT_OBSERVATIONS = HEADERS.filter(function (header) {
+const HEADERS_WITHOUT_OUT_OF_ZONE = HEADERS.filter(function (header) {
+  return header !== "VENTA FUERA DE ZONA";
+});
+const HEADERS_WITHOUT_EDIT_OBSERVATIONS = HEADERS_WITHOUT_OUT_OF_ZONE.filter(function (header) {
   return header !== EDIT_OBSERVATIONS_HEADER;
 });
 const HEADERS_WITHOUT_MANAGEMENT = HEADERS_WITHOUT_EDIT_OBSERVATIONS.filter(function (header) {
@@ -177,6 +181,23 @@ const LEGACY_SCHEMAS = [
 
 function doPost(event) {
   const parameters = event && event.parameter ? event.parameter : {};
+  if (parameters.action === "login") return login(parameters);
+  if (!getAuthSession(parameters.sessionToken)) {
+    return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
+  }
+  if (parameters.action === "logout") {
+    CacheService.getScriptCache().remove("auth:" + parameters.sessionToken);
+    return submitResponse(true, "Sesión cerrada.", "auth-logout");
+  }
+  if (["listarUsuarios", "crearUsuario", "actualizarUsuario", "eliminarUsuario"].includes(parameters.action)) {
+    return manageUsers(parameters);
+  }
+  if (!hasBuildingRole(parameters.sessionToken)) {
+    return submitResponse(false, "Tu rol no tiene acceso a las opciones de Edificios.", "auth-forbidden");
+  }
+  if (["obtenerVendedores", "buscarEdificios", "listarEdificios", "obtenerEdificio", "obtenerFichaTecnica"].includes(parameters.action)) {
+    return doGet(event);
+  }
   if (parameters.action === "consulta") {
     return saveConsulta(parameters);
   }
@@ -188,10 +209,16 @@ function doPost(event) {
 
 function doGet(event) {
   const parameters = event && event.parameter ? event.parameter : {};
-  if (parameters.action === "obtenerVendedores") {
-    return getSellers();
+  if (!getAuthSession(parameters.sessionToken)) {
+    return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
   }
-  if (parameters.action === "buscarEdificios") {
+  if (!hasBuildingRole(parameters.sessionToken)) {
+    return submitResponse(false, "Tu rol no tiene acceso a las opciones de Edificios.", "auth-forbidden");
+  }
+  if (parameters.action === "obtenerVendedores") {
+    return getSellers(parameters);
+  }
+  if (["buscarEdificios", "listarEdificios"].includes(parameters.action)) {
     return searchBuildings(parameters);
   }
   if (parameters.action === "obtenerEdificio") {
@@ -203,7 +230,274 @@ function doGet(event) {
   return submitResponse(false, "Acción GET no válida.", "consulta-search", []);
 }
 
-function readSellers() {
+function getAuthSession(token) {
+  if (!/^[a-f0-9-]{72}$/.test(String(token || ""))) return null;
+  const value = CacheService.getScriptCache().get("auth:" + token);
+  if (!value) return null;
+  const session = JSON.parse(value);
+  return typeof session.rol === "string" && session.expiresAt > Date.now() &&
+    (session.authVersion || "0") === getUserAuthVersion_(session.usuario) ? session : null;
+}
+
+function userAuthKey_(usuario) {
+  return "auth-version:" + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(usuario)));
+}
+
+function getUserAuthVersion_(usuario) {
+  return PropertiesService.getScriptProperties().getProperty(userAuthKey_(usuario)) || "0";
+}
+
+function normalizeUserRole_(value) {
+  const role = String(value || "").trim().toLowerCase();
+  const roles = { edificios: "Edificios", terreno: "Terreno", terrero: "Terreno", supervisor: "Supervisor" };
+  return Object.prototype.hasOwnProperty.call(roles, role) ? roles[role] : "";
+}
+
+function userSheetText_(value) {
+  // Force literal text while preserving leading apostrophes and zeros in credentials.
+  return value === "" ? "" : "'" + String(value);
+}
+
+function userDateColumn_(headers, kind) {
+  return headers.findIndex(function (header) {
+    return ["fecha " + kind, "fecha de " + kind, "fecha" + kind].includes(header.trim().toLowerCase());
+  });
+}
+
+function isActiveUserRow_(row, headers) {
+  const column = userDateColumn_(headers, "baja");
+  return column < 0 || !String(row[column] || "").trim();
+}
+
+function manageUsers(parameters) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    const actor = getAuthSession(parameters.sessionToken);
+    if (!actor) return submitResponse(false, "Ingresá nuevamente.", "auth-required");
+    if (normalizeUserRole_(actor.rol) !== "Supervisor") {
+      return submitResponse(false, "Solo Supervisor puede administrar usuarios.", "auth-forbidden");
+    }
+    const sheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID).getSheets().find(function (candidate) {
+      return candidate.getSheetId() === SELLERS_SHEET_ID;
+    });
+    if (!sheet) throw new Error("No se encontró la hoja de usuarios.");
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+      .map(function (value) { return value.trim().toLowerCase(); });
+    const userColumn = headers.indexOf("usuario");
+    const passwordColumn = headers.indexOf("clave");
+    const roleColumn = headers.indexOf("rol");
+    const sellerColumn = headers.indexOf("vendedor");
+    const supervisorColumn = headers.indexOf("supervisor");
+    let createdColumn = userDateColumn_(headers, "alta");
+    const removedColumn = userDateColumn_(headers, "baja");
+    if ([userColumn, passwordColumn, roleColumn].some(function (column) { return column < 0; })) {
+      throw new Error("Faltan columnas de usuarios.");
+    }
+    const rows = sheet.getLastRow() > 1
+      ? sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues() : [];
+    function publicUser(row) {
+      return {
+        usuario: row[userColumn].trim(),
+        rol: normalizeUserRole_(row[roleColumn]) || row[roleColumn].trim(),
+        vendedor: sellerColumn < 0 ? "" : row[sellerColumn].trim(),
+        fechaAlta: createdColumn < 0 ? "" : String(row[createdColumn] || "").trim(),
+        fechaBaja: removedColumn < 0 ? "" : String(row[removedColumn] || "").trim()
+      };
+    }
+    if (parameters.action === "listarUsuarios") {
+      const inactive = parameters.estado === "inactivos";
+      return submitResponse(true, "Usuarios cargados.", "users-admin", rows.filter(function (row) {
+        return row[userColumn].trim() && isActiveUserRow_(row, headers) !== inactive;
+      }).map(publicUser), { action: parameters.action });
+    }
+    const usuario = parameters.action === "crearUsuario"
+      ? String(parameters.usuario || "").trim().toUpperCase()
+      : String(parameters.usuario || "").trim();
+    if (parameters.action === "eliminarUsuario") {
+      const targets = rows.map(function (row, index) {
+        return row[userColumn].trim() === usuario && isActiveUserRow_(row, headers) ? index : -1;
+      }).filter(function (index) { return index >= 0; });
+      if (!usuario || targets.length !== 1) {
+        return submitResponse(false, "No se pudo identificar un único usuario. Actualizá la lista.", "users-admin");
+      }
+      const index = targets[0];
+      const otherSupervisors = rows.some(function (row, rowIndex) {
+        return rowIndex !== index && isActiveUserRow_(row, headers) && row[userColumn].trim() && row[passwordColumn] &&
+          normalizeUserRole_(row[roleColumn]) === "Supervisor";
+      });
+      if (normalizeUserRole_(rows[index][roleColumn]) === "Supervisor" && !otherSupervisors) {
+        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor.", "users-admin");
+      }
+      PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());
+      let removedColumn = userDateColumn_(headers, "baja");
+      if (removedColumn < 0) {
+        sheet.insertColumnAfter(headers.length);
+        removedColumn = headers.length;
+        sheet.getRange(1, removedColumn + 1).setValue("Fecha Baja");
+      }
+      sheet.getRange(index + 2, removedColumn + 1).setNumberFormat("dd/MM/yyyy HH:mm:ss").setValue(new Date());
+      SpreadsheetApp.flush();
+      return submitResponse(true, "Usuario eliminado.", "users-admin", [], {
+        action: parameters.action,
+        sessionInvalidated: !getAuthSession(parameters.sessionToken)
+      });
+    }
+    const clave = String(parameters.clave || "");
+    const rol = normalizeUserRole_(parameters.rol);
+    const creating = parameters.action === "crearUsuario";
+    if (creating && !/^[a-zA-ZñÑ]{1,15}$/.test(usuario)) {
+      return submitResponse(false, "El usuario debe contener solo letras sin tildes y hasta 15 caracteres, sin espacios ni números.", "users-admin");
+    }
+    if (!usuario || usuario.length > 200 || !rol || clave.length > 500 || (creating && !clave)) {
+      return submitResponse(false, "Completá usuario, clave y un rol válido. La clave nueva es opcional al editar.", "users-admin");
+    }
+    const matchingIndexes = [];
+    rows.forEach(function (row, index) {
+      if (row[userColumn].trim() === usuario && isActiveUserRow_(row, headers)) matchingIndexes.push(index);
+    });
+    if (creating && rows.some(function (row) {
+      return row[userColumn].trim().toLowerCase() === usuario.toLowerCase();
+    })) {
+      return submitResponse(false, "Ya existe un usuario con ese nombre.", "users-admin");
+    }
+    if (!creating && matchingIndexes.length !== 1) {
+      return submitResponse(false, "No se pudo identificar un único usuario. Revisá la planilla.", "users-admin");
+    }
+    let targetRow;
+    if (creating) {
+      const vendedor = String(parameters.vendedor || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es")
+        .replace(/(^|[\s,'’-])(\p{L})/gu, function (_, separator, letter) {
+          return separator + letter.toLocaleUpperCase("es");
+        }) || usuario;
+      const supervisor = String(parameters.supervisor || "").trim();
+      if (vendedor.length > 200 || supervisor.length > 200) {
+        return submitResponse(false, "Los nombres no deben superar los 200 caracteres.", "users-admin");
+      }
+      if (createdColumn < 0) {
+        sheet.insertColumnAfter(headers.length);
+        createdColumn = headers.length;
+        sheet.getRange(1, createdColumn + 1).setValue("Fecha Alta");
+        headers.push("fecha alta");
+      }
+      targetRow = Array(headers.length).fill("");
+      const createdAt = new Date();
+      targetRow[createdColumn] = createdAt.toISOString();
+      targetRow[userColumn] = usuario;
+      targetRow[passwordColumn] = clave;
+      targetRow[roleColumn] = rol;
+      if (sellerColumn >= 0) targetRow[sellerColumn] = vendedor;
+      if (supervisorColumn >= 0) targetRow[supervisorColumn] = supervisor;
+      const nextRow = sheet.getLastRow() + 1;
+      if (nextRow > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
+      PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());
+      sheet.getRange(nextRow, 1, 1, headers.length).setNumberFormat("@")
+        .setValues([targetRow.map(userSheetText_)]);
+      sheet.getRange(nextRow, createdColumn + 1).setNumberFormat("dd/MM/yyyy HH:mm:ss").setValue(createdAt);
+    } else {
+      const index = matchingIndexes[0];
+      targetRow = rows[index].slice();
+      const previousRole = normalizeUserRole_(targetRow[roleColumn]);
+      if (parameters.rolAnterior !== undefined && String(parameters.rolAnterior) !==
+          (previousRole || targetRow[roleColumn].trim())) {
+        return submitResponse(false, "El rol cambió desde que abriste la lista. Actualizá la lista antes de guardar.", "users-admin");
+      }
+      const otherSupervisors = rows.filter(function (row, rowIndex) {
+        return rowIndex !== index && isActiveUserRow_(row, headers) && row[userColumn].trim() && row[passwordColumn] &&
+          normalizeUserRole_(row[roleColumn]) === "Supervisor";
+      });
+      if (previousRole === "Supervisor" && rol !== "Supervisor" && !otherSupervisors.length) {
+        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor.", "users-admin");
+      }
+      if (rol !== previousRole || clave) {
+        PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());
+      }
+      if (rol !== previousRole) {
+        sheet.getRange(index + 2, roleColumn + 1).setNumberFormat("@").setValue(rol);
+        targetRow[roleColumn] = rol;
+      }
+      if (clave) sheet.getRange(index + 2, passwordColumn + 1).setNumberFormat("@").setValue(userSheetText_(clave));
+    }
+    SpreadsheetApp.flush();
+    return submitResponse(true, creating ? "Usuario creado." : "Usuario actualizado.", "users-admin", [], {
+      action: parameters.action,
+      user: publicUser(targetRow),
+      sessionInvalidated: !getAuthSession(parameters.sessionToken)
+    });
+  } catch (error) {
+    console.error("No se pudo completar la administración de usuarios.");
+    return submitResponse(false, "No se pudieron guardar o cargar los usuarios. Revisá los permisos y encabezados de la planilla.", "users-admin");
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function hasBuildingRole(token) {
+  const session = getAuthSession(token);
+  return Boolean(session && ["edificios", "supervisor"].includes(session.rol.trim().toLowerCase()));
+}
+
+function login(parameters) {
+  let usuario = String(parameters.usuario || "").trim();
+  const clave = String(parameters.clave || "");
+  if (!usuario || !clave || usuario.length > 200 || clave.length > 500) {
+    return submitResponse(false, "Ingresá un usuario y una clave válidos.", "auth-login");
+  }
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const cache = CacheService.getScriptCache();
+    const attemptKey = "login-attempt:" + Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, usuario.toLowerCase()));
+    const storedAttempt = JSON.parse(cache.get(attemptKey) || "null");
+    const attempt = storedAttempt && storedAttempt.until > Date.now()
+      ? storedAttempt : { count: 0, until: Date.now() + 900000 };
+    if (attempt.count >= 10) {
+      return submitResponse(false, "Demasiados intentos. Intentá nuevamente en 15 minutos.", "auth-login");
+    }
+    const sheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID).getSheets().find(function (candidate) {
+      return candidate.getSheetId() === SELLERS_SHEET_ID;
+    });
+    if (!sheet || sheet.getLastRow() < 2) throw new Error("No hay usuarios configurados.");
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+      .map(function (value) { return value.trim().toLowerCase(); });
+    const userColumn = headers.indexOf("usuario");
+    const passwordColumn = headers.indexOf("clave");
+    const roleColumn = headers.indexOf("rol");
+    if (userColumn < 0 || passwordColumn < 0 || roleColumn < 0) throw new Error("Faltan las columnas Usuario, Clave y Rol.");
+    const matches = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues()
+      .filter(function (row) { return row[userColumn].trim().toUpperCase() === usuario.toUpperCase() && isActiveUserRow_(row, headers); });
+    if (matches.length !== 1 || !matches[0][passwordColumn] || matches[0][passwordColumn] !== clave) {
+      attempt.count += 1;
+      cache.put(attemptKey, JSON.stringify(attempt), Math.max(1, Math.ceil((attempt.until - Date.now()) / 1000)));
+      return submitResponse(false, "Usuario o clave incorrectos.", "auth-login");
+    }
+    cache.remove(attemptKey);
+    usuario = matches[0][userColumn].trim();
+    const token = Utilities.getUuid() + Utilities.getUuid();
+    const nameColumn = headers.indexOf("vendedor");
+    const nombre = nameColumn >= 0 ? matches[0][nameColumn].trim() || usuario : usuario;
+    const session = {
+      usuario: usuario,
+      nombre: nombre,
+      rol: normalizeUserRole_(matches[0][roleColumn]) || matches[0][roleColumn].trim(),
+      authVersion: getUserAuthVersion_(usuario),
+      expiresAt: Date.now() + 21600000
+    };
+    cache.put("auth:" + token, JSON.stringify(session), 21600);
+    return submitResponse(true, "Bienvenido.", "auth-login", [], {
+      token: token, usuario: usuario, nombre: session.nombre, rol: session.rol, expiresAt: session.expiresAt
+    });
+  } catch (error) {
+    console.error("No se pudo validar el acceso.");
+    return submitResponse(false, "No se pudo iniciar sesión. Revisá los permisos y las columnas Usuario, Clave y Rol de la planilla.", "auth-login");
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function readSellers(requiredRole) {
   const spreadsheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID);
   const sheet = spreadsheet.getSheets().find(function (candidate) {
     return candidate.getSheetId() === SELLERS_SHEET_ID;
@@ -214,7 +508,12 @@ function readSellers() {
   if (sheet.getRange(1, 1).getDisplayValue().trim().toLowerCase() !== "vendedor") {
     throw new Error("La columna A debe tener el encabezado Vendedor.");
   }
-  const sellers = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues()
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  const roleColumn = headers.findIndex(function (header) { return header.trim().toLowerCase() === "rol"; });
+  if (requiredRole && roleColumn < 0) throw new Error("Falta la columna Rol para filtrar vendedores.");
+  const sellers = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues()
+    .filter(function (row) { return isActiveUserRow_(row, headers); })
+    .filter(function (row) { return !requiredRole || normalizeUserRole_(row[roleColumn]) === requiredRole; })
     .map(function (row) { return row[0].trim(); })
     .filter(Boolean);
   const uniqueSellers = Array.from(new Set(sellers));
@@ -224,13 +523,39 @@ function readSellers() {
   return uniqueSellers;
 }
 
-function getSellers() {
+function getSellers(parameters) {
   try {
-    return submitResponse(true, "Vendedores cargados.", "edificio-sellers", readSellers());
+    const requestedRole = String(parameters && parameters.rolVendedor || "").trim();
+    const role = normalizeUserRole_(requestedRole);
+    if (requestedRole && !role) throw new Error("El rol solicitado no es válido.");
+    return submitResponse(true, "Vendedores cargados.", "edificio-sellers", readSellers(role), { rolVendedor: role });
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudieron cargar los vendedores. Revisá los permisos de la planilla.", "edificio-sellers", []);
   }
+}
+
+function readSellerSupervisors_() {
+  const supervisors = new Map();
+  try {
+    const sheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID).getSheets().find(function (candidate) {
+      return candidate.getSheetId() === SELLERS_SHEET_ID;
+    });
+    if (!sheet || sheet.getLastRow() < 2) return supervisors;
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+      .map(function (header) { return header.trim().toLowerCase(); });
+    const sellerColumn = headers.indexOf("vendedor");
+    const supervisorColumn = headers.indexOf("supervisor");
+    if (sellerColumn < 0 || supervisorColumn < 0) return supervisors;
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues().forEach(function (row) {
+      const seller = row[sellerColumn].trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+      const supervisor = row[supervisorColumn].trim();
+      if (seller && supervisor) supervisors.set(seller, supervisor);
+    });
+  } catch (error) {
+    console.error("No se pudieron cargar los supervisores de vendedores.");
+  }
+  return supervisors;
 }
 
 function findBuildingRow(sheet, id) {
@@ -262,10 +587,12 @@ function normalizeVisitSearchDate(value, timeZone) {
 }
 
 function searchBuildings(parameters) {
+  const isListing = parameters.action === "listarEdificios";
+  const responseType = isListing ? "edificio-list" : "consulta-search";
   const criterion = String(parameters.criterio || "").trim();
   const query = String(parameters.busqueda || "").trim().toLowerCase();
   const isVisitSearch = criterion === "fechaProximaVisita";
-  if (!["nombre", "direccion", "fechaProximaVisita"].includes(criterion) || !query) {
+  if (!isListing && (!["nombre", "direccion", "fechaProximaVisita"].includes(criterion) || !query)) {
     return submitResponse(false, "Sin visitas programadas.", "consulta-search", []);
   }
   if (isVisitSearch && (!/^\d{4}-\d{2}-\d{2}$/.test(query) || normalizeVisitSearchDate(query) !== query)) {
@@ -289,9 +616,13 @@ function searchBuildings(parameters) {
     const lotsColumn = HEADERS.indexOf("DEPTOS");
     const idColumn = HEADERS.indexOf("ID");
     const visitColumn = HEADERS.indexOf("FECHA PROXIMA VISITA");
-    const visitDates = isVisitSearch && rows.length
+    const visitDates = (isVisitSearch || isListing) && rows.length
       ? sheet.getRange(2, visitColumn + 1, rows.length, 1).getValues() : [];
-    const timeZone = isVisitSearch ? spreadsheet.getSpreadsheetTimeZone() : "";
+    const surveyDates = isListing && rows.length
+      ? sheet.getRange(2, HEADERS.indexOf("FECHA") + 1, rows.length, 1).getValues() : [];
+    const timeZone = isVisitSearch || isListing ? spreadsheet.getSpreadsheetTimeZone() : "";
+    const today = isListing ? Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd") : "";
+    const sellerSupervisors = isListing && rows.length ? readSellerSupervisors_() : new Map();
     const matches = rows.reduce(function (results, row, rowIndex) {
       const nombre = row[nameColumn].trim();
       const direccion = [row[streetColumn].trim(), row[heightColumn].trim()]
@@ -299,9 +630,9 @@ function searchBuildings(parameters) {
         .join(" ");
       const id = row[idColumn].trim();
       const value = criterion === "nombre" ? nombre : direccion;
-      const matchesQuery = isVisitSearch
+      const matchesQuery = isListing || (isVisitSearch
         ? normalizeVisitSearchDate(visitDates[rowIndex][0], timeZone) === query
-        : value.toLowerCase().includes(query);
+        : value.toLowerCase().includes(query));
       if (id && matchesQuery) {
         const result = {
           id: id,
@@ -313,6 +644,14 @@ function searchBuildings(parameters) {
           lotes: row[lotsColumn].trim(),
           fechaProximaVisita: row[HEADERS.indexOf("FECHA PROXIMA VISITA")].trim()
         };
+        if (isListing) {
+          result.visitaHoy = normalizeVisitSearchDate(visitDates[rowIndex][0], timeZone) === today;
+          result.fechaRelevamiento = normalizeVisitSearchDate(surveyDates[rowIndex][0], timeZone);
+          result.puntoBonificado = row[HEADERS.indexOf("PUNTO BONIFICADO?")].trim();
+          result.cableado = row[HEADERS.indexOf("CABLEADO")].trim();
+          result.vendedor = row[HEADERS.indexOf("VENDEDOR")].trim();
+          result.supervisor = sellerSupervisors.get(result.vendedor.replace(/\s+/g, " ").toLocaleLowerCase("es")) || "";
+        }
         const contactColumns = ["ADMINISTRADOR", "CARGO", "TELEFONO", "CORREO"].map(function (header) {
           return getContactValues(row[HEADERS.indexOf(header)]);
         });
@@ -339,10 +678,14 @@ function searchBuildings(parameters) {
       ? "Se encontraron " + matches.length + " coincidencias."
       : (isVisitSearch ? "Sin visitas programadas." : "No se encontraron edificios.");
 
-    return submitResponse(true, message, "consulta-search", matches);
+    return submitResponse(true, message, responseType, matches, isListing ? {
+      total: matches.length,
+      visitasHoy: matches.filter(function (building) { return building.visitaHoy; }).length,
+      fechaHoy: today
+    } : undefined);
   } catch (error) {
     console.error(error);
-    return submitResponse(false, "No se pudo buscar en la planilla.", "consulta-search", []);
+    return submitResponse(false, "No se pudo buscar en la planilla.", responseType, []);
   } finally {
     if (lock.hasLock()) {
       lock.releaseLock();
@@ -443,7 +786,7 @@ function getBuildingTechnicalSheet(parameters) {
       nombreEdificio: getValue("NOMBRE EDIFICIO"),
       tipoProyecto: getValue("TIPO DE PROYECTO"),
       direccion: [getValue("CALLE"), getValue("ALTURA")].filter(Boolean).join(" "),
-      coordenadas: latitude && longitude ? latitude + ", " + longitude : "",
+      coordenadas: latitude && longitude ? latitude + ", " + longitude : getPlusCodeFromMapUrl_(getValue("GOOGLE MAPS")),
       googleMaps: getValue("GOOGLE MAPS"),
       torres: getValue("TORRES"),
       pisos: getValue("PISOS"),
@@ -462,6 +805,7 @@ function getBuildingTechnicalSheet(parameters) {
       pisoCaja: getValue("PISO CAJA"),
       puertosLibres: getValue("PUERTOS LIBRES"),
       observaciones: getValue("OBSERVACIONES"),
+      ventaFueraZona: getValue("VENTA FUERA DE ZONA") || "No",
       acronimo: getValue("ACRONIMO") || "Sin Verificar",
       acronimoTexto: getValue("TEXTO ACRONIMO"),
       observacionesEdicion: getValue(EDIT_OBSERVATIONS_HEADER)
@@ -492,8 +836,10 @@ function getBuildingData(parameters) {
   const nombreEdificio = String(parameters.nombreEdificio || "").trim();
   const calle = String(parameters.calle || "").trim();
   const altura = String(parameters.altura || "").trim();
-  const googleMaps = String(parameters.googleMaps || "").trim();
   const coordinates = parseCoordinatePair(parameters.coordenadas);
+  const googleMaps = coordinates.plusCode
+    ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(coordinates.plusCode)
+    : String(parameters.googleMaps || "").trim();
   const latitud = coordinates.latitud;
   const longitud = coordinates.longitud;
   const torres = parseNonNegativeInteger(parameters.torres);
@@ -535,7 +881,8 @@ function getBuildingData(parameters) {
     empresa: empresa,
     promocionCompetencia: presenciaCompetencia === "Si" && empresa
       ? String(parameters.promocionCompetencia || "").trim() : "",
-    observaciones: observaciones
+    observaciones: observaciones,
+    ventaFueraZona: String(parameters.ventaFueraZona || "No").trim()
   };
 }
 
@@ -549,6 +896,7 @@ function validateBuildingData(building) {
     return "No se pudo validar el vendedor. Revisá los permisos de la planilla e intentá nuevamente.";
   }
   if (!building.nombreEdificio ||
+      !["Si", "No"].includes(building.ventaFueraZona) ||
       !PROJECT_TYPES.includes(building.tipoProyecto) ||
       !building.calle ||
       !building.altura ||
@@ -631,6 +979,10 @@ function validateTrackingData(tracking) {
 
 function saveEdificioNuevo(parameters) {
   const building = getBuildingData(parameters);
+  const actor = getAuthSession(parameters.sessionToken);
+  if (actor && normalizeUserRole_(actor.rol) === "Edificios") {
+    building.vendedor = String(actor.nombre || actor.usuario || "").trim();
+  }
   const validationMessage = validateBuildingData(building);
   if (validationMessage) {
     return submitResponse(false, validationMessage);
@@ -676,7 +1028,8 @@ function saveEdificioNuevo(parameters) {
       0,
       id,
       "",
-      ""
+      "",
+      building.ventaFueraZona
     ]);
 
     return submitResponse(true, "Registro guardado. ID asignado: " + id);
@@ -851,10 +1204,16 @@ function ensureSheetSchema(spreadsheet) {
     return sheet;
   }
 
+  if (sameHeaders(currentHeaders, HEADERS_WITHOUT_OUT_OF_ZONE)) {
+    sheet.insertColumnAfter(currentHeaders.length);
+    sheet.getRange(1, currentHeaders.length + 1).setValue("VENTA FUERA DE ZONA");
+    return sheet;
+  }
+
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_EDIT_OBSERVATIONS)) {
     sheet.insertColumnAfter(currentHeaders.length);
     sheet.getRange(1, currentHeaders.length + 1).setValue(EDIT_OBSERVATIONS_HEADER);
-    return sheet;
+    return ensureSheetSchema(spreadsheet);
   }
 
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_MANAGEMENT)) {
@@ -977,10 +1336,42 @@ function sameHeaders(actual, expected) {
     });
 }
 
+// Ejecutar desde el editor de Apps Script para reparar IDs duplicados existentes.
+function repararIdsEdificios() {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    const sheet = ensureSheetSchema(SpreadsheetApp.openById(SPREADSHEET_ID));
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return [];
+    const idColumn = HEADERS.indexOf("ID") + 1;
+    const ids = sheet.getRange(2, idColumn, lastRow - 1, 1).getDisplayValues()
+      .map(function (row) { return row[0].trim(); });
+    let nextId = createUniqueId(sheet);
+    const seen = new Set();
+    const changes = [];
+    ids.forEach(function (id, index) {
+      if (!id) return;
+      if (!seen.has(id)) {
+        seen.add(id);
+        return;
+      }
+      if (!Number.isSafeInteger(nextId)) throw new Error("No se pudo asignar un ID numérico.");
+      sheet.getRange(index + 2, idColumn).setValue(nextId);
+      changes.push({ fila: index + 2, anterior: id, nuevo: nextId });
+      seen.add(String(nextId));
+      nextId += 1;
+    });
+    return changes;
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
 function createUniqueId(sheet) {
   const lastRow = sheet.getLastRow();
   const existingIds = lastRow >= 2
-    ? sheet.getRange(2, HEADERS.length, lastRow - 1, 1).getDisplayValues()
+    ? sheet.getRange(2, HEADERS.indexOf("ID") + 1, lastRow - 1, 1).getDisplayValues()
       .map(function (row) { return row[0].trim(); })
     : [];
   const numericIds = existingIds
@@ -1009,11 +1400,31 @@ function parseNonNegativeInteger(value) {
   return Number.isSafeInteger(number) ? number : null;
 }
 
+function parsePlusCode(value) {
+  const match = String(value || "").trim().match(/^((?:[23456789CFGHJMPQRVWX]{2}){1,4})\+([23456789CFGHJMPQRVWX]{2,7})(?:\s+(.+))?$/i);
+  if (!match) return "";
+  const code = match[1].toUpperCase();
+  const locality = String(match[3] || "").trim();
+  if (code.length < 8 && !locality) return "";
+  const alphabet = "23456789CFGHJMPQRVWX";
+  if (code.length === 8 && (alphabet.indexOf(code[0]) > 8 || alphabet.indexOf(code[1]) > 17)) return "";
+  return code + "+" + match[2].toUpperCase() + (locality ? " " + locality : "");
+}
+
+function getPlusCodeFromMapUrl_(value) {
+  const match = String(value || "").match(/[?&](?:q|query)=([^&]*)/i);
+  if (!match) return "";
+  try { return parsePlusCode(decodeURIComponent(match[1].replace(/\+/g, " "))); }
+  catch (_) { return ""; }
+}
+
 function parseCoordinatePair(value) {
   const text = String(value === undefined || value === null ? "" : value).trim();
   if (!text) {
     return { latitud: null, longitud: null };
   }
+  const plusCode = parsePlusCode(text);
+  if (plusCode) return { latitud: null, longitud: null, plusCode: plusCode };
 
   const matches = [
     text.match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/),
@@ -1052,9 +1463,10 @@ function submitResponse(success, message, responseType, results, record) {
     results: results,
     record: record
   }).replace(/</g, "\\u003c");
-  const html = "<!doctype html><html><body><script>window.top.postMessage(" +
+  // Notify the app even when it is embedded in Live Preview or another iframe.
+  const html = "<!doctype html><html><body><script>(function(){var target=window.parent;while(target){target.postMessage(" +
     response +
-    ", '*');</script></body></html>";
+    ", '*');if(target===target.parent)break;target=target.parent;}})();</script></body></html>";
 
   return HtmlService.createHtmlOutput(html)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);

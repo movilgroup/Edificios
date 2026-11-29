@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="auth.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
   <style>
+    [hidden] { display: none !important; }
     * {
       box-sizing: border-box;
     }
@@ -41,7 +43,7 @@
     }
     .site-footer {
       color: #bbb;
-      font-size: 13px;
+      font-size: calc(13px - var(--desktop-font-reduction, 0px));
       line-height: 1.5;
       margin-top: auto;
       padding-top: 28px;
@@ -77,7 +79,7 @@
 
     h1 {
       color: #ccc;
-      font-size: 1.25rem;
+      font-size: calc(1.25rem - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       margin: 0 0 1.5rem;
       text-align: center;
@@ -108,6 +110,12 @@
       gap: 0.75rem;
       width: 100%;
     }
+
+    #survey-form label { color: #ccc; }
+    #survey-seller { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+    #survey-seller:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    #survey-sellers-status { margin: 0; color: #ccc; line-height: 1.5; }
+    #survey-sellers-retry { background: #444; }
 
     .secondary-actions {
       display: grid;
@@ -232,9 +240,13 @@
     <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo" alt="Claro">
     <h1>Relevamientos</h1>
     <form id="survey-form">
+      <label for="survey-seller">Vendedor</label>
+      <input id="survey-seller" name="vendedor" type="text" readonly required>
+      <p id="survey-sellers-status" role="status" aria-live="polite" hidden></p>
+      <button id="survey-sellers-retry" class="button" type="button" hidden>Reintentar cargar vendedores</button>
       <button id="register-survey" class="button" type="button">Registrar Relevamiento</button>
       <div class="secondary-actions">
-        <a id="menu-button" class="button" href="index.html">Menu</a>
+        <a id="menu-button" class="button" href="index.html?modulo=terreno">Menu</a>
         <button id="clear-form" class="button" type="reset">Borrar Formulario</button>
       </div>
     </form>
@@ -258,8 +270,31 @@
       let finished = false;
       let started = false;
       let fallback;
+      let hideTimeout;
+      let sellersLoading = false;
+      let animationFinished = false;
+
+      window.surveyPageLoader = {
+        setBusy: function (busy) {
+          sellersLoading = busy;
+          if (busy) {
+            window.clearTimeout(hideTimeout);
+            finished = false;
+            loader.hidden = false;
+            loader.classList.remove("is-finished");
+            loader.setAttribute("aria-label", "Cargando vendedores");
+            content.inert = true;
+            content.setAttribute("aria-busy", "true");
+          } else if (animationFinished) {
+            finishLoader();
+          }
+        }
+      };
 
       function finishLoader() {
+        animationFinished = true;
+        window.clearTimeout(fallback);
+        if (sellersLoading) return;
         if (finished) return;
         finished = true;
         window.clearTimeout(fallback);
@@ -267,7 +302,7 @@
         content.inert = false;
         content.removeAttribute("aria-busy");
         content.classList.add("fade-in");
-        window.setTimeout(function () { loader.hidden = true; }, reducedMotion ? 0 : 400);
+        hideTimeout = window.setTimeout(function () { loader.hidden = true; }, reducedMotion ? 0 : 400);
       }
 
       function startLoader() {
@@ -295,5 +330,6 @@
       });
     })();
   </script>
+  <script src="relevamientos.js"></script>
 </body>
 </html>

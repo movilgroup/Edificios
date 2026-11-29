@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="auth.js"></script>
+  <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
@@ -8,6 +10,7 @@
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
 
   <style>
+    [hidden] { display: none !important; }
     * {
       box-sizing: border-box;
     }
@@ -43,7 +46,7 @@
 
     h1 {
       color: #ccc;
-      font-size: 18px;
+      font-size: calc(18px - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       margin: 0 0 16px;
       text-align: center;
@@ -55,13 +58,13 @@
       width: 100%;
     }
 
-    nav a {
+    nav a, nav button {
       align-items: center;
       background: #d72d32;
       border-radius: 14px;
       color: #fff;
       display: flex;
-      font-size: 19px;
+      font-size: calc(19px - var(--desktop-font-reduction, 0px));
       justify-content: center;
       min-height: 65px;
       padding: 14px 18px;
@@ -69,6 +72,17 @@
       text-decoration: none;
       transition: background-color 120ms ease, transform 120ms ease;
     }
+
+    nav button {
+      border: 0;
+      font-family: inherit;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    nav button:disabled { opacity: .65; cursor: default; }
+    .option-note { font-size: calc(12px - var(--desktop-font-reduction, 0px)); }
 
     nav a:hover {
       background: #e13a3f;
@@ -83,12 +97,176 @@
       outline-offset: 3px;
     }
 
+    .session-actions { margin-top: auto; padding-top: 28px; }
+    #back-to-supervisor { color: #eee; margin-top: 24px; padding: 12px; }
+    body.buildings-menu #back-to-supervisor, body.terrain-menu #back-to-supervisor { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 650px; min-height: 52px; padding: 12px 18px; border-radius: 14px; background: #666; color: #fff; font: inherit; text-decoration: none; }
+    body.buildings-menu #back-to-supervisor:hover, body.terrain-menu #back-to-supervisor:hover { background: #777; }
+    body.buildings-menu #back-to-supervisor:focus-visible, body.terrain-menu #back-to-supervisor:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    #buildings-dashboard, #terrain-dashboard { display: none; }
+    #home-overview, #home-terrain-overview, #dashboard-welcome { display: none; }
+    @media (min-width: 1024px) {
+      body.desktop-page.has-supervisor-sidebar.supervisor-home { padding-top: 24px; }
+      body.supervisor-home main { max-width: 1280px; padding: 24px 20px 36px; }
+      body.supervisor-home main > nav { display: none; }
+      body.supervisor-home #menu-title { align-self: stretch; margin: 0 0 12px; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; text-align: left; }
+      body.supervisor-home #dashboard-welcome { display: block; align-self: stretch; margin: 0 0 28px; color: #bbb; font-size: calc(16px - var(--desktop-font-reduction, 0px)); line-height: 1.6; text-align: left; }
+      body.supervisor-home #home-overview, body.supervisor-home #home-terrain-overview { display: block; box-sizing: border-box; width: 100%; padding: 24px; border: 1px solid #444; border-radius: 16px; background: #151515; margin-bottom: 28px; }
+      .home-group-title { margin: 0 0 24px; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); text-align: left; }
+      .home-group-title svg { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .4em; }
+      .home-chart-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; gap: 24px; }
+      .home-chart-card { min-width: 0; box-sizing: border-box; padding: 24px; border: 1px solid #444; border-radius: 14px; background: #1b1b1b; color: #ddd; }
+      .home-chart-card h2, .home-chart-card h3 { margin: 0 0 28px; font-size: calc(18px - var(--desktop-font-reduction, 0px)); text-align: center; color: #f5f5f5; }
+      #home-buildings-chart-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 24px; }
+      #home-buildings-chart-bars li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; font-size: calc(13px - var(--desktop-font-reduction, 0px)); }
+      .home-month-label { text-align: right; }
+      .home-month-track { padding-right: 40px; background: repeating-linear-gradient(to right, #383838 0, #383838 1px, transparent 1px, transparent 25%); background-origin: content-box; background-clip: content-box; }
+      .home-month-bar { display: block; height: 28px; min-width: 2px; background: #b93639; position: relative; }
+      .home-month-count { position: absolute; left: 100%; margin-left: 8px; top: 50%; transform: translateY(-50%); color: #ddd; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      #home-buildings-chart-axis { display: flex; justify-content: space-between; margin: 20px 40px 0 84px; font-size: calc(11px - var(--desktop-font-reduction, 0px)); color: #aaa; }
+      #home-buildings-chart-status, #home-connected-status { margin: 12px 0 0; color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
+      #home-connected-content { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+      #home-connected-pie { width: min(100%, 240px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 1px #444; }
+      #home-connected-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 24px; list-style: none; padding: 0; margin: 0; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      #home-connected-legend li { display: flex; align-items: center; gap: 8px; }
+      .home-pie-key { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: #b93639; }
+      .home-pie-key-no { background: #f25558; }
+      #home-terrain-bars { list-style: none; padding: 0 8px; margin: 0; min-height: 260px; display: flex; gap: 20px; align-items: flex-end; overflow-x: auto; }
+      #home-terrain-bars li { flex: 1 0 70px; min-width: 0; text-align: center; font-size: calc(12px - var(--desktop-font-reduction, 0px)); color: #ddd; }
+      .home-terrain-column-track { height: 200px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid #666; background: repeating-linear-gradient(to top, #383838 0, #383838 1px, transparent 1px, transparent 25%); }
+      .home-terrain-column { position: relative; width: 60%; max-width: 64px; min-height: 2px; border-radius: 5px 5px 0 0; }
+      .home-terrain-count { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 6px; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      .home-terrain-seller { display: block; margin-top: 12px; min-height: 34px; overflow-wrap: anywhere; }
+      #home-terrain-pie-content { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+      #home-terrain-pie { width: min(100%, 240px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 1px #444; }
+      #home-terrain-pie-legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; width: 100%; font-size: calc(13px - var(--desktop-font-reduction, 0px)); }
+      #home-terrain-pie-legend li { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+      .home-terrain-status { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
+    }
+    @media (min-width: 1024px) {
+      body.buildings-menu main { max-width: 1280px; }
+      body.buildings-menu main > nav { display: none; }
+      body.buildings-menu #buildings-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; margin-bottom: 30px; align-items: start; }
+      .building-summary, .building-browser { min-width: 0; }
+      .building-counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .building-counter { border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 20px; }
+      .building-counter span { display: block; color: #bbb; line-height: 1.5; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      .building-counter strong { display: block; margin-top: 12px; color: #fff; font-size: calc(36px - var(--desktop-font-reduction, 0px)); }
+      .building-counter-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .building-seller-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+      .building-seller-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      #dashboard-building-seller { min-width: 0; max-width: 100%; padding: 8px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+      .building-date-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+      .building-date-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      #dashboard-building-date { color-scheme: dark; min-width: 0; max-width: 100%; padding: 8px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+      #dashboard-building-clear-date { border: 1px solid #666; border-radius: 8px; background: #333; color: #fff; padding: 8px; font: inherit; cursor: pointer; }
+      #dashboard-building-date-status { margin: 10px 0 0; color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
+      .building-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+      .building-shortcuts a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px; border-radius: 14px; background: #d72d32; color: #fff; text-decoration: none; }
+      .building-shortcuts a:hover { background: #e13a3f; }
+      .building-shortcuts a:last-child { background: #218739; }
+      .building-shortcuts a:last-child:hover { background: #279c43; }
+      .building-browser { border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 22px; }
+      .building-browser label { display: block; margin-bottom: 10px; font-size: calc(18px - var(--desktop-font-reduction, 0px)); }
+      #dashboard-building-search { width: 100%; min-width: 0; padding: 13px; font: inherit; font-size: calc(16px - var(--desktop-font-reduction, 0px)); color: #fff; background: #242424; border: 1px solid #666; border-radius: 9px; }
+      #dashboard-building-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+      #dashboard-building-list li { min-width: 0; border: 1px solid #444; border-radius: 10px; padding: 16px; overflow-wrap: anywhere; }
+      #dashboard-building-list h2 { margin: 0 0 8px; font-size: calc(17px - var(--desktop-font-reduction, 0px)); }
+      #dashboard-building-list p { margin: 5px 0 0; color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
+      #dashboard-building-list li { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+      .dashboard-building-details { flex: 1; min-width: 0; }
+      .dashboard-building-actions { display: flex; flex-shrink: 0; justify-content: flex-end; gap: 10px; }
+      .dashboard-building-actions a { display: flex; align-items: center; justify-content: center; width: 140px; min-height: 44px; padding: 10px 16px; border-radius: 9px; background: #d72d32; color: #fff; text-decoration: none; }
+      .dashboard-building-actions a:first-child { background: #1769c2; }
+      .dashboard-building-actions a:last-child { background: #218739; }
+      .dashboard-building-actions a:hover { filter: brightness(1.15); }
+      #dashboard-building-status { color: #bbb; line-height: 1.5; }
+      #dashboard-building-status[data-error="true"] { color: #ffc5c5; }
+      #dashboard-building-status[data-busy="true"]::before { content: ""; display: inline-block; width: 16px; height: 16px; border: 2px solid #666; border-top-color: #fff; border-radius: 50%; margin-right: 10px; vertical-align: middle; animation: dashboard-spin 1s linear infinite; }
+      #buildings-dashboard :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      @keyframes dashboard-spin { to { transform: rotate(360deg); } }
+    }
+    @media (prefers-reduced-motion: reduce) { #dashboard-building-status[data-busy="true"]::before { animation: none; } }
+
+    @media (min-width: 1024px) {
+      body.desktop-page.has-supervisor-sidebar.terrain-menu { padding: 24px 0 0 252px; }
+      body.terrain-menu main { max-width: 1280px; padding: 24px 20px 36px; }
+      body.terrain-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 24px; }
+      body.terrain-menu #terrain-dashboard { display: grid; width: 100%; gap: 18px; margin-bottom: 24px; }
+      .terrain-date-filter { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 12px; }
+      .terrain-date-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+      .terrain-date-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      #terrain-date, #terrain-seller { color-scheme: dark; background: #242424; color: #fff; border: 1px solid #666; border-radius: 8px; padding: 10px; font: inherit; min-width: 0; max-width: 100%; }
+      .terrain-overview { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 24px; align-items: start; }
+      #terrain-counters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .terrain-chart { min-width: 0; border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 22px; margin: 0; }
+      .terrain-chart h2 { margin: 0 0 24px; font-size: calc(20px - var(--desktop-font-reduction, 0px)); text-transform: uppercase; }
+      #terrain-chart-empty { color: #bbb; line-height: 1.5; margin: 0; }
+      #terrain-chart-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+      #terrain-chart-bars li { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; }
+      .terrain-bar-label { text-align: right; overflow-wrap: anywhere; color: #ddd; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      .terrain-bar-track { background: repeating-linear-gradient(to right, #444 0, #444 1px, transparent 1px, transparent 33.333%); }
+      .terrain-bar { display: block; min-width: 32px; padding: 10px 8px; border-radius: 0 5px 5px 0; background: #d72d32; color: #fff; text-align: right; font-weight: 700; }
+      #terrain-chart-axis { display: flex; justify-content: space-between; margin: 12px 0 0 152px; font-size: calc(12px - var(--desktop-font-reduction, 0px)); color: #bbb; }
+      #terrain-status { margin: 0; color: #bbb; line-height: 1.5; }
+      .terrain-table-wrap { min-width: 0; overflow-x: auto; border: 1px solid #444; border-radius: 12px; }
+      #terrain-sellers-table { width: 100%; border-collapse: collapse; background: #1b1b1b; }
+      #terrain-sellers-table th { background: #d72d32; color: #fff; text-transform: uppercase; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      #terrain-sellers-table th, #terrain-sellers-table td { padding: 14px 18px; text-align: left; border-bottom: 1px solid #444; }
+      #terrain-sellers-table td { overflow-wrap: anywhere; }
+      #terrain-sellers-table th:nth-child(n+3), #terrain-sellers-table td:nth-child(n+3) { text-align: center; }
+      #terrain-sellers-table tbody tr:last-child td { border-bottom: 0; }
+      #terrain-sellers-table tbody tr:nth-child(even) { background: #242424; }
+      #terrain-sellers-table .terrain-table-empty { text-align: center; color: #bbb; }
+      body.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
+      body.has-supervisor-sidebar.terrain-menu #back-to-supervisor { display: none; }
+      body.desktop-page.has-supervisor-sidebar.buildings-menu { padding-top: 24px; }
+      body.has-supervisor-sidebar.buildings-menu main { max-width: 1280px; padding: 24px 20px 36px; }
+      body.has-supervisor-sidebar.buildings-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 64px; }
+      body.has-supervisor-sidebar.buildings-menu main > nav { max-width: 650px; }
+      body.buildings-menu #back-to-supervisor { display: none; }
+    }
+
+    .logout-button {
+      padding: 12px 20px;
+      background: #444;
+      border: 1px solid #777;
+      border-radius: 10px;
+      color: #eee;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .logout-button:hover { background: #555; }
+    .logout-button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .logout-button:disabled { opacity: .6; cursor: wait; }
+
+    #today-visits {
+      background: #191919;
+      color: #f5f5f5;
+      border: 1px solid #555;
+      border-top: 4px solid #d72d32;
+      border-radius: 16px;
+      padding: 24px;
+      width: min(540px, calc(100% - 32px));
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+    #today-visits::backdrop { background: rgb(0 0 0 / 75%); }
+    #today-visits h2 { margin: 0 0 8px; font-size: calc(23px - var(--desktop-font-reduction, 0px)); }
+    #today-visits-date, #today-visits-status { color: #ccc; line-height: 1.5; }
+    #today-visits-list { list-style: none; padding: 0; margin: 20px 0; }
+    #today-visits-list li { padding: 16px; margin: 12px 0; background: #252525; border: 1px solid #444; border-radius: 10px; }
+    #today-visits-list h3 { margin: 0 0 8px; font-size: calc(18px - var(--desktop-font-reduction, 0px)); overflow-wrap: anywhere; }
+    #today-visits-list p { margin: 6px 0 0; line-height: 1.5; color: #ccc; overflow-wrap: anywhere; }
+    .visits-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+    #today-visits-close { background: #d72d32; border-color: #d72d32; }
+
     .site-footer {
       color: #bbb;
-      font-size: 13px;
+      font-size: calc(13px - var(--desktop-font-reduction, 0px));
       line-height: 1.5;
-      margin-top: auto;
-      padding-top: 28px;
+      margin-top: 0;
+      padding-top: 16px;
       text-align: center;
       width: 100%;
     }
@@ -134,7 +312,7 @@
       }
 
       h1 {
-        font-size: 17px;
+        font-size: calc(17px - var(--desktop-font-reduction, 0px));
         margin-bottom: 18px;
       }
 
@@ -240,18 +418,192 @@
   <main>
     <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo" alt="Claro">
 
-    <h1>Seleccionar opción</h1>
+    <h1 id="menu-title">Seleccionar opción</h1>
+    <p id="dashboard-welcome">Bienvenido a la plataforma de control, seguimiento y analisis de MovilGroup SRL Paraguay.</p>
+    <section id="home-overview" class="home-group" aria-labelledby="home-buildings-title">
+    <h2 id="home-buildings-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-4h6v4M8 7h1m6 0h1M8 11h1m6 0h1"/></svg>Edificios</h2>
+    <div class="home-chart-grid">
+    <section id="home-buildings-chart" class="home-chart-card" aria-labelledby="home-buildings-chart-title">
+      <h3 id="home-buildings-chart-title">Cantidad Edificios Relevados por Mes</h3>
+      <ul id="home-buildings-chart-bars" aria-label="Edificios relevados por mes"></ul>
+      <div id="home-buildings-chart-axis" aria-hidden="true" hidden></div>
+      <p id="home-buildings-chart-status" role="status">Cargando relevamientos de Edificios...</p>
+      <button id="home-buildings-chart-retry" class="logout-button" type="button" hidden>Reintentar</button>
+    </section>
+    <section id="home-connected-chart" class="home-chart-card" aria-labelledby="home-connected-title">
+      <h3 id="home-connected-title">Cantidad de Edificios acometidos</h3>
+      <div id="home-connected-content" hidden>
+        <div id="home-connected-pie" role="img" aria-label="Edificios acometidos"></div>
+        <ul id="home-connected-legend">
+          <li><span class="home-pie-key" aria-hidden="true"></span><span id="home-connected-yes">Sí</span></li>
+          <li><span class="home-pie-key home-pie-key-no" aria-hidden="true"></span><span id="home-connected-no">No</span></li>
+        </ul>
+      </div>
+      <p id="home-connected-status" role="status">Cargando edificios...</p>
+    </section>
+    </div>
+    </section>
+    <section id="home-terrain-overview" class="home-group" aria-labelledby="home-terrain-title">
+      <h2 id="home-terrain-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Terrero</h2>
+      <div class="home-chart-grid">
+        <section class="home-chart-card" aria-labelledby="home-terrain-bars-title">
+          <h3 id="home-terrain-bars-title">Cantidad de relevamientos por vendedor</h3>
+          <ul id="home-terrain-bars" aria-label="Relevamientos por vendedor" hidden></ul>
+          <p id="home-terrain-bars-status" class="home-terrain-status" role="status">No hay datos de relevamientos disponibles.</p>
+        </section>
+        <section class="home-chart-card" aria-labelledby="home-terrain-pie-title">
+          <h3 id="home-terrain-pie-title">Participación en los relevamientos</h3>
+          <div id="home-terrain-pie-content" hidden>
+            <div id="home-terrain-pie" role="img" aria-label="Participación por vendedor"></div>
+            <ul id="home-terrain-pie-legend"></ul>
+          </div>
+          <p id="home-terrain-pie-status" class="home-terrain-status" role="status">No hay datos de relevamientos disponibles.</p>
+        </section>
+      </div>
+    </section>
+
+    <div id="buildings-dashboard" aria-label="Resumen de Edificios">
+      <div class="building-summary">
+        <div class="building-counters" aria-live="polite">
+          <div class="building-seller-filter">
+            <label for="dashboard-building-seller">Vendedor</label>
+            <select id="dashboard-building-seller" disabled>
+              <option value="">Todos los vendedores</option>
+            </select>
+          </div>
+          <div class="building-date-filter">
+            <label for="dashboard-building-date">Fecha de relevamiento</label>
+            <input id="dashboard-building-date" type="date" disabled>
+            <button id="dashboard-building-clear-date" type="button" hidden>Ver total</button>
+          </div>
+          <div class="building-counter">
+            <div class="building-counter-header">
+              <span id="dashboard-building-total-label">Cantidad de Edificios relevados</span>
+            </div>
+            <strong id="dashboard-building-total">—</strong>
+            <p id="dashboard-building-date-status" hidden></p>
+          </div>
+          <div class="building-counter">
+            <span>Edificios programados para visitar hoy</span>
+            <strong id="dashboard-building-today">—</strong>
+          </div>
+          <div class="building-counter">
+            <span>Cantidad Edificios Puntos Bonificados</span>
+            <strong id="dashboard-building-bonus">-</strong>
+          </div>
+          <div class="building-counter">
+            <span>Edificios acometidos</span>
+            <strong id="dashboard-building-connected">-</strong>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Relevamientos de Edificios por vendedor">
+        <div class="terrain-table-wrap">
+          <table id="building-sellers-table" aria-label="Relevamientos y participación por vendedor">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Vendedor</th><th scope="col">Relevamientos</th><th scope="col">Participación</th></tr></thead>
+            <tbody id="building-sellers-body"><tr><td colspan="4" class="terrain-table-empty">Cargando relevamientos por vendedor...</td></tr></tbody>
+          </table>
+        </div>
+        <p id="dashboard-building-status" role="status" aria-live="polite"></p>
+        <button id="dashboard-building-retry" class="logout-button" type="button" hidden>Reintentar</button>
+      </section>
+      <div class="building-shortcuts"><a href="Consulta.html">Consulta / Visita</a><a href="EdificioNuevo.html">Edificio Nuevo</a></div>
+    </div>
+
+    <section id="terrain-dashboard" aria-label="Resumen de Terreno">
+      <div class="terrain-date-filter">
+        <label for="terrain-seller">Vendedor</label>
+        <select id="terrain-seller" disabled>
+          <option value="">Todos los vendedores</option>
+        </select>
+        <div class="terrain-date-controls">
+          <label for="terrain-date">Fecha de relevamiento</label>
+          <input id="terrain-date" type="date" disabled>
+          <button id="terrain-clear-date" class="logout-button" type="button" hidden>Ver total</button>
+        </div>
+      </div>
+      <div class="terrain-overview">
+      <div id="terrain-counters" aria-live="polite">
+        <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-total">—</strong></div>
+        <div class="building-counter"><span>Total vendedores activos</span><strong id="terrain-active-sellers">—</strong></div>
+      </div>
+      <section class="terrain-chart" aria-labelledby="terrain-chart-title">
+        <h2 id="terrain-chart-title">Relevamientos por vendedor</h2>
+        <p id="terrain-chart-empty">No hay datos disponibles para mostrar el gráfico.</p>
+        <ul id="terrain-chart-bars" aria-label="Cantidad de relevamientos por vendedor"></ul>
+        <div id="terrain-chart-axis" aria-hidden="true" hidden></div>
+      </section>
+      </div>
+      <div class="terrain-table-wrap">
+        <table id="terrain-sellers-table" aria-label="Relevamientos y participación por vendedor">
+          <thead><tr><th scope="col">Supervisor</th><th scope="col">Vendedor</th><th scope="col">Relevamientos</th><th scope="col">Participación</th></tr></thead>
+          <tbody id="terrain-sellers-body"><tr><td class="terrain-table-empty" colspan="4">No hay datos disponibles para mostrar los relevamientos por vendedor.</td></tr></tbody>
+        </table>
+      </div>
+      <p id="terrain-status" role="status">No hay datos disponibles para mostrar los totales.</p>
+    </section>
 
     <nav aria-label="Navegación principal">
-      <a href="Consulta.html">Consulta / Visita</a>
-      <a href="EdificioNuevo.html">Edificio Nuevo</a>
+      <a href="index.html?modulo=edificios" data-menu="supervisor" data-required-role="Supervisor" hidden>Edificios</a>
+      <a href="index.html?modulo=terreno" data-menu="supervisor" data-required-role="Supervisor" hidden>Terreno</a>
+      <button type="button" data-menu="supervisor" data-required-role="Supervisor" hidden disabled title="Pendiente de configurar">Dashboard</button>
+      <a href="Usuarios.html" data-menu="supervisor" data-required-role="Supervisor" hidden>Administrar usuarios</a>
+      <a href="Consulta.html" data-menu="edificios" data-required-role="Edificios" hidden>Consulta / Visita</a>
+      <a href="EdificioNuevo.html" data-menu="edificios" data-required-role="Edificios" hidden>Edificio Nuevo</a>
+      <a href="Relevamientos.html" data-menu="terreno" data-required-role="Terreno" hidden>Relevamiento</a>
     </nav>
+    <a id="back-to-supervisor" href="index.html" hidden>Menu</a>
+    <p id="no-role-options" role="status" hidden style="color:#bbb;text-align:center;line-height:1.5">Tu rol no tiene opciones habilitadas por el momento.</p>
+    <div class="session-actions">
+      <button class="logout-button" type="button" onclick="this.disabled = true; edificioAuth.logout()">Cerrar sesión</button>
+    </div>
 
     <footer class="site-footer">
       <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
     </footer>
   </main>
+  <dialog id="today-visits" aria-labelledby="today-visits-title" aria-describedby="today-visits-date">
+    <h2 id="today-visits-title">Visitas programadas para hoy</h2>
+    <p id="today-visits-date"></p>
+    <p id="today-visits-status" role="status" aria-live="polite"></p>
+    <ul id="today-visits-list" aria-label="Edificios a visitar"></ul>
+    <div class="visits-actions">
+      <button id="today-visits-retry" class="logout-button" type="button" hidden>Reintentar</button>
+      <button id="today-visits-close" class="logout-button" type="button" autofocus>Continuar</button>
+    </div>
+  </dialog>
+  <iframe name="today-visits-response" title="Respuesta de visitas programadas" hidden></iframe>
+  <form id="today-visits-form" method="post" target="today-visits-response" hidden>
+    <input type="hidden" name="action" value="buscarEdificios">
+    <input type="hidden" name="criterio" value="fechaProximaVisita">
+    <input type="hidden" name="busqueda">
+  </form>
+  <script src="visitas.js"></script>
   <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const supervisor = edificioAuth.hasRole("Supervisor");
+      const requested = new URLSearchParams(window.location.search).get("modulo");
+      const menu = supervisor && ["edificios", "terreno"].includes(requested)
+        ? requested : supervisor ? "supervisor"
+        : edificioAuth.hasRole("Edificios") ? "edificios"
+        : edificioAuth.hasRole("Terreno") ? "terreno" : "";
+      const options = document.querySelectorAll("[data-menu]");
+      document.body.classList.toggle("buildings-menu", menu === "edificios");
+      document.body.classList.toggle("terrain-menu", menu === "terreno");
+      document.body.classList.toggle("supervisor-home", menu === "supervisor");
+      options.forEach(function (option) {
+        option.hidden = option.dataset.menu !== menu || !edificioAuth.hasRole(option.dataset.requiredRole);
+      });
+      document.getElementById("menu-title").textContent =
+        menu === "edificios" ? "Edificios" : menu === "terreno" ? "Terreno" : "Seleccionar opción";
+      document.title = menu === "edificios" ? "Edificios" : menu === "terreno" ? "Terreno" : "Inicio";
+      if (menu === "supervisor") document.getElementById("menu-title").textContent = "Dashboard";
+      edificioAuth.addTitleIcon(menu);
+      document.getElementById("back-to-supervisor").hidden = !supervisor || menu === "supervisor";
+      document.getElementById("back-to-supervisor").textContent = "Menu";
+      document.getElementById("no-role-options").hidden = Array.from(options).some(function (option) { return !option.hidden; });
+    });
+
     (function () {
       const loader = document.getElementById("loader");
       const content = document.querySelector("main");
@@ -261,16 +613,44 @@
       let finished = false;
       let started = false;
       let fallback;
+      let animationFinished = false;
+      let buildingsLoading = false;
+      let homeReady = false;
+      let hideTimer;
+
+      window.edificioHomeLoader = {
+        setBusy: function (busy) {
+          buildingsLoading = busy;
+          if (busy) {
+            window.clearTimeout(hideTimer);
+            finished = false;
+            loader.hidden = false;
+            loader.classList.remove("is-finished");
+            content.inert = true;
+            content.setAttribute("aria-busy", "true");
+          } else if (animationFinished) {
+            finishLoader();
+          }
+        }
+      };
 
       function finishLoader() {
+        animationFinished = true;
+        window.clearTimeout(fallback);
+        if (buildingsLoading) return;
         if (finished) return;
         finished = true;
-        window.clearTimeout(fallback);
         loader.classList.add("is-finished");
         content.inert = false;
         content.removeAttribute("aria-busy");
         content.classList.add("fade-in");
-        window.setTimeout(function () { loader.hidden = true; }, reducedMotion ? 0 : 400);
+        hideTimer = window.setTimeout(function () {
+          loader.hidden = true;
+          if (!homeReady) {
+            homeReady = true;
+            window.dispatchEvent(new Event("home-ready"));
+          }
+        }, reducedMotion ? 0 : 400);
       }
 
       function startLoader() {
@@ -298,5 +678,9 @@
       });
     })();
   </script>
+  <script src="edificios.js"></script>
+  <script src="inicio.js"></script>
+  <script src="terreno.js"></script>
+  <script src="inicio-terreno.js"></script>
 </body>
 </html>

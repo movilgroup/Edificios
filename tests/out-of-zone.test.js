@@ -1,0 +1,60 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
+let currentHeaders = [];
+const saved = [];
+const sheet = {
+  getSheetId: () => 0,
+  getName: () => 'Ficha',
+  getLastColumn: () => currentHeaders.length,
+  getLastRow: () => saved.length + 1,
+  insertColumnAfter(column) { currentHeaders.splice(column, 0, ''); },
+  appendRow(row) { saved.push(row); },
+  getRange(row, column) {
+    return {
+      getDisplayValues: () => [currentHeaders.slice()],
+      setValue(value) { assert.equal(row, 1); currentHeaders[column - 1] = value; }
+    };
+  },
+  clearContents() { throw new Error('Migration must not clear records'); },
+  copyTo() { throw new Error('Current schema must not be archived'); }
+};
+const spreadsheet = { getSheets: () => [sheet] };
+const api = new Function('SpreadsheetApp', 'LockService', source + `
+  readSellers = () => ['Test'];
+  getAuthSession = () => null;
+  createUniqueId = () => 7;
+  submitResponse = (success, message) => ({success, message});
+  return {getBuildingData, saveEdificioNuevo, ensureSheetSchema, HEADERS,
+    HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
+`)(
+  { openById: () => spreadsheet },
+  { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) }
+);
+
+currentHeaders = api.HEADERS_WITHOUT_OUT_OF_ZONE.slice();
+const originalHeaders = currentHeaders.slice();
+api.ensureSheetSchema(spreadsheet);
+assert.deepEqual(currentHeaders, api.HEADERS);
+assert.deepEqual(currentHeaders.slice(0, -1), originalHeaders);
+api.ensureSheetSchema(spreadsheet);
+assert.deepEqual(currentHeaders, api.HEADERS, 'Schema migration is idempotent');
+currentHeaders = api.HEADERS_WITHOUT_EDIT_OBSERVATIONS.slice();
+api.ensureSheetSchema(spreadsheet);
+assert.deepEqual(currentHeaders, api.HEADERS, 'Earlier schema receives both missing columns');
+
+const parameters = { vendedor: 'Test', nombreEdificio: 'Prueba', tipoProyecto: api.PROJECT_TYPES[0], calle: 'Calle', altura: '100', torres: '0', pisos: '0', deptos: '0', presenciaCompetencia: 'No' };
+assert.equal(api.getBuildingData(parameters).ventaFueraZona, 'No');
+for (const value of ['No', 'Si']) {
+  const response = api.saveEdificioNuevo({ ...parameters, ventaFueraZona: value });
+  assert.equal(response.success, true, response.message);
+  const row = saved.at(-1);
+  assert.equal(row.length, api.HEADERS.length, 'Saved row follows the expanded schema');
+  assert.equal(row[api.HEADERS.indexOf('VENTA FUERA DE ZONA')], value);
+  assert.equal(row[api.HEADERS.indexOf('ID')], 7, 'Existing column positions remain correct');
+}
+const count = saved.length;
+assert.equal(api.saveEdificioNuevo({ ...parameters, ventaFueraZona: 'invalid' }).success, false);
+assert.equal(saved.length, count, 'Invalid values are not saved');
+console.log('Out-of-zone defaults, registration and schema migration checks passed.');

@@ -1,0 +1,273 @@
+(function () {
+  "use strict";
+  const desktopTypography = document.createElement("style");
+  desktopTypography.textContent = `
+    @media (min-width: 1024px) {
+      :root { --desktop-font-reduction: 2px; }
+      body { font-size: calc(16px - var(--desktop-font-reduction)); }
+    }
+  `;
+  document.head.appendChild(desktopTypography);
+  const key = "edificio-session-v1";
+  const endpoint = "https://script.google.com/macros/s/AKfycbx84MU5EuxZyf9pbfnEU8u361aNo-0pY7wAHCK_ePxBhsKCbpDl4fhCPgrMwP8zmYnjfA/exec";
+  const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
+  const menuIcons = {
+    edificios: "<rect x='4' y='3' width='16' height='18' rx='2'/><path d='M9 21v-4h6v4M8 7h1m6 0h1M8 11h1m6 0h1'/>",
+    terreno: "<path d='m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8'/>",
+    usuarios: "<circle cx='12' cy='7' r='4'/><path d='M5 21v-2a7 7 0 0 1 14 0v2'/>"
+  };
+
+  function createMenuIcon(name, className) {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.classList.add(className);
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "1.8");
+    icon.setAttribute("stroke-linecap", "round");
+    icon.setAttribute("stroke-linejoin", "round");
+    icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("focusable", "false");
+    icon.innerHTML = menuIcons[name];
+    return icon;
+  }
+
+  function session() {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key));
+      return value && value.token && typeof value.rol === "string" && value.expiresAt > Date.now() ? value : null;
+    } catch (_) { return null; }
+  }
+
+  function requireLogin() {
+    sessionStorage.removeItem(key);
+    window.location.replace("Login.html");
+  }
+
+  function hasRole(role) {
+    const current = session();
+    if (!current) return false;
+    const normalize = function (value) {
+      const name = value.trim().toLowerCase();
+      return name === "terrero" ? "terreno" : name;
+    };
+    const assignedRole = normalize(current.rol);
+    const requiredRole = normalize(role);
+    const permissions = {
+      edificios: ["edificios"],
+      terreno: ["terreno"],
+      supervisor: ["supervisor", "edificios", "terreno"]
+    };
+    return Array.isArray(permissions[assignedRole]) && permissions[assignedRole].includes(requiredRole);
+  }
+
+  function guardPage() {
+    if (isLogin) return;
+    if (!session()) {
+      document.documentElement.style.visibility = "hidden";
+      requireLogin();
+      return;
+    }
+    if (/(?:^|\/)(Consulta|EdificioNuevo)\.html$/i.test(window.location.pathname) && !hasRole("Edificios")) {
+      document.documentElement.style.visibility = "hidden";
+      window.location.replace("index.html");
+    }
+    if ((/(?:^|\/)(Terrero|Terreno|Relevamientos)\.html$/i.test(window.location.pathname) && !hasRole("Terreno")) ||
+        (/(?:^|\/)(Dashboard|Usuarios)\.html$/i.test(window.location.pathname) && !hasRole("Supervisor"))) {
+      document.documentElement.style.visibility = "hidden";
+      window.location.replace("index.html");
+    }
+  }
+
+  function fromFrame(event, frame) {
+    if (!/^https:\/\/(script\.google\.com|[a-z0-9-]+\.googleusercontent\.com)$/.test(event.origin)) return false;
+    try {
+      let source = event.source;
+      while (source && source !== frame.contentWindow) {
+        const parent = source.parent;
+        if (parent === source) return false;
+        source = parent;
+      }
+      return Boolean(source && source === frame.contentWindow);
+    } catch (_) { return false; }
+  }
+
+  window.edificioAuth = {
+    endpoint: endpoint,
+    session: session,
+    hasRole: hasRole,
+    requireLogin: requireLogin,
+    fromFrame: fromFrame,
+    save: function (value) { sessionStorage.setItem(key, JSON.stringify(value)); },
+    authorizeForm: function (form) {
+      const current = session();
+      if (!current) { requireLogin(); return false; }
+      let input = form.querySelector('input[name="sessionToken"]');
+      if (!input) {
+        input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "sessionToken";
+        form.appendChild(input);
+      }
+      input.value = current.token;
+      form.method = "post";
+      return true;
+    },
+    logout: function () {
+      const form = document.createElement("form");
+      const frame = document.createElement("iframe");
+      frame.name = "logout-response";
+      frame.hidden = true;
+      document.body.appendChild(frame);
+      form.action = endpoint;
+      form.target = frame.name;
+      form.hidden = true;
+      const action = document.createElement("input");
+      action.name = "action";
+      action.value = "logout";
+      form.appendChild(action);
+      document.body.appendChild(form);
+      if (!this.authorizeForm(form)) return;
+      window.addEventListener("message", function (event) {
+        if (fromFrame(event, frame) && event.data && event.data.type === "auth-logout") requireLogin();
+      });
+      sessionStorage.removeItem(key);
+      form.submit();
+      window.setTimeout(requireLogin, 3000);
+    }
+  };
+
+  guardPage();
+  window.edificioAuth.addTitleIcon = function (name) {
+    const title = document.querySelector("main h1");
+    if (!title || !menuIcons[name] || title.querySelector(".page-title-icon")) return;
+    const icon = createMenuIcon(name, "page-title-icon");
+    icon.style.cssText = "display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;margin-right:.4em";
+    title.prepend(icon);
+  };
+  window.addEventListener("pageshow", guardPage);
+  document.addEventListener("DOMContentLoaded", function () {
+    const current = session();
+    const pageName = window.location.pathname.split("/").pop().toLowerCase();
+    const titleIcon = pageName === "usuarios.html" ? "usuarios"
+      : ["consulta.html", "edificionuevo.html"].includes(pageName) ? "edificios"
+      : pageName === "relevamientos.html" ? "terreno" : "";
+    if (!isLogin && current) window.edificioAuth.addTitleIcon(titleIcon);
+    if (!isLogin && current) {
+      document.body.classList.add("desktop-page");
+      const footerStyle = document.createElement("style");
+      footerStyle.textContent = `
+        @media (min-width: 1024px) {
+          body.desktop-page { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+          body.desktop-page > main { display: flex; flex-direction: column; flex: 1 0 auto; width: 100%; min-height: 0; margin: 0 auto; }
+          body.desktop-page > main > footer { flex-shrink: 0; margin-top: auto; padding-top: 28px; width: 100%; }
+          body.desktop-page > footer { flex-shrink: 0; margin-top: auto; }
+        }
+      `;
+      document.head.appendChild(footerStyle);
+    }
+    if (!isLogin && current && hasRole("Supervisor")) {
+      const style = document.createElement("style");
+      style.textContent = `
+        #supervisor-sidebar, #supervisor-session { display: none; }
+        @media (min-width: 1024px) {
+          body.has-supervisor-sidebar { padding-left: 252px; padding-top: 148px; }
+          body.has-supervisor-sidebar main .logo,
+          body.has-supervisor-sidebar main .session-user-name,
+          body.has-supervisor-sidebar main .session-actions { display: none; }
+          #supervisor-sidebar { box-sizing: border-box; display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 252px; padding: 32px 18px; background: #1b1b1b; border-right: 1px solid #3c3c3c; z-index: 100; overflow-y: auto; }
+          #supervisor-sidebar .sidebar-logo { display: block; width: 120px; height: auto; margin: 0 auto 24px; }
+          #supervisor-sidebar nav { display: grid; gap: 10px; width: 100%; }
+          #supervisor-sidebar nav a { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; min-height: 50px; padding: 12px 16px; border-radius: 10px; background: transparent; color: #eee; font: calc(16px - var(--desktop-font-reduction, 0px)) Arial, sans-serif; text-decoration: none; text-align: left; }
+          #supervisor-sidebar nav a:hover { background: #333; }
+          #supervisor-sidebar nav a[aria-current="page"] { background: #d72d32; color: #fff; }
+          #supervisor-sidebar nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+          #supervisor-sidebar nav a { gap: 10px; }
+          #supervisor-sidebar .sidebar-icon { width: 20px; height: 20px; flex-shrink: 0; }
+          #supervisor-session { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; top: 24px; right: 32px; max-width: calc(100% - 300px); text-align: right; font-family: Arial, sans-serif; }
+          #supervisor-session p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+          #supervisor-session .profile-name { color: #ef4444; font-size: calc(17px - var(--desktop-font-reduction, 0px)); font-weight: 600; max-width: 320px; }
+          #supervisor-session .profile-role { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+          #supervisor-sidebar > button { flex-shrink: 0; margin-top: auto; min-height: 44px; width: 100%; padding: 8px 14px; border: 1px solid #777; border-radius: 8px; background: #333; color: #fff; font: calc(14px - var(--desktop-font-reduction, 0px)) Arial, sans-serif; cursor: pointer; }
+          #supervisor-sidebar > button:hover { background: #444; }
+          #supervisor-sidebar > button:disabled { opacity: .55; cursor: wait; }
+          #supervisor-sidebar > button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+        }
+      `;
+      document.head.appendChild(style);
+      const sidebar = document.createElement("aside");
+      sidebar.id = "supervisor-sidebar";
+      const sidebarLogo = document.createElement("img");
+      sidebarLogo.className = "sidebar-logo";
+      sidebarLogo.src = "https://i.postimg.cc/prB8Q5s6/logo-claro.png";
+      sidebarLogo.alt = "Claro";
+      const nav = document.createElement("nav");
+      nav.setAttribute("aria-label", "Menú de Supervisor");
+      const page = window.location.pathname.split("/").pop().toLowerCase();
+      const module = new URLSearchParams(window.location.search).get("modulo");
+      const active = page === "usuarios.html" ? "usuarios"
+        : ["consulta.html", "edificionuevo.html"].includes(page) ? "edificios"
+        : page === "relevamientos.html" ? "terreno"
+        : ["edificios", "terreno"].includes(module) ? module : "inicio";
+      [
+        ["inicio", "Inicio", "index.html"],
+        ["edificios", "Edificios", "index.html?modulo=edificios"],
+        ["terreno", "Terreno", "index.html?modulo=terreno"],
+        ["usuarios", "Administrar usuarios", "Usuarios.html"]
+      ].forEach(function (item) {
+        const link = document.createElement("a");
+        link.href = item[2];
+        link.textContent = item[1];
+        if (menuIcons[item[0]]) link.prepend(createMenuIcon(item[0], "sidebar-icon"));
+        if (active === item[0]) link.setAttribute("aria-current", "page");
+        nav.appendChild(link);
+      });
+      sidebar.append(sidebarLogo, nav);
+      document.body.prepend(sidebar);
+      const profile = document.createElement("div");
+      profile.id = "supervisor-session";
+      profile.setAttribute("role", "group");
+      profile.setAttribute("aria-label", "Sesión actual");
+      const profileName = document.createElement("p");
+      profileName.className = "profile-name";
+      profileName.textContent = current.nombre || current.usuario;
+      const profileRole = document.createElement("p");
+      profileRole.className = "profile-role";
+      profileRole.textContent = "Supervisor";
+      const logout = document.createElement("button");
+      logout.type = "button";
+      logout.textContent = "Cerrar sesión";
+      logout.addEventListener("click", function () {
+        logout.disabled = true;
+        window.edificioAuth.logout();
+      });
+      profile.append(profileName, profileRole);
+      sidebar.appendChild(logout);
+      document.body.prepend(profile);
+      document.body.classList.add("has-supervisor-sidebar");
+    }
+    const logo = document.querySelector("main .logo");
+    if (!isLogin && current && logo) {
+      const name = document.createElement("p");
+      name.className = "session-user-name";
+      name.style.cssText = "color:#ef4444;font-size:calc(17px - var(--desktop-font-reduction, 0px));font-weight:600;line-height:1.4;margin:-8px 0 22px;text-align:center;width:100%;overflow-wrap:anywhere";
+      name.textContent = current.nombre || current.usuario;
+      logo.insertAdjacentElement("afterend", name);
+    }
+    const options = document.querySelectorAll("[data-required-role]");
+    options.forEach(function (option) {
+      option.hidden = !hasRole(option.dataset.requiredRole);
+    });
+    const empty = document.getElementById("no-role-options");
+    if (empty) empty.hidden = Array.from(options).some(function (option) { return !option.hidden; });
+  });
+  window.addEventListener("message", function (event) {
+    if (!event.data || !["auth-required", "auth-forbidden"].includes(event.data.type)) return;
+    if (Array.from(document.querySelectorAll("iframe")).some(function (frame) {
+      return fromFrame(event, frame);
+    })) {
+      if (event.data.type === "auth-required") requireLogin();
+      else window.location.replace("index.html");
+    }
+  });
+})();

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>Administrar usuarios</title>
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
+  <script src="auth.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #111; color: #f5f5f5; font-family: Arial, sans-serif; }
+    main { max-width: 850px; margin: auto; padding: 24px max(20px, env(safe-area-inset-right)) 36px max(20px, env(safe-area-inset-left)); }
+    .logo { display: block; width: 120px; margin: 0 auto 20px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: calc(25px - var(--desktop-font-reduction, 0px)); }
+    h2 { margin: 0 0 16px; font-size: calc(20px - var(--desktop-font-reduction, 0px)); }
+    p { color: #bbb; line-height: 1.5; }
+    section { background: #1b1b1b; border: 1px solid #3c3c3c; padding: 22px; border-radius: 14px; margin-top: 22px; }
+    a { color: #eee; text-underline-offset: 4px; }
+    label { display: block; margin-bottom: 8px; }
+    input, select { width: 100%; border: 1px solid #666; border-radius: 9px; background: #242424; color: #fff; padding: 13px; font: inherit; font-size: calc(16px - var(--desktop-font-reduction, 0px)); min-width: 0; }
+    input[readonly] { color: #bbb; }
+    #new-usuario[aria-invalid="true"] { border-color: #ff6b6b; }
+    .field-error { color: #ff6b6b; margin: 8px 0 0; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    #create-fields .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .required-marker, .required-note { color: #ff6b6b; }
+    .required-note { margin: 18px 0 0; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    button { border: 0; border-radius: 10px; background: #d72d32; color: #fff; padding: 13px 18px; font: inherit; cursor: pointer; min-height: 46px; }
+    button:hover { background: #e13a3f; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .secondary { background: #333; border: 1px solid #777; }
+    .secondary:hover { background: #444; }
+    #toggle-users { background: #800020; border-color: #800020; color: #fff; }
+    #toggle-users:hover { background: #9b0027; border-color: #9b0027; }
+    #toggle-users.show-active { background: #87ceeb; border-color: #87ceeb; color: #111; }
+    #toggle-users.show-active:hover { background: #a1ddf5; border-color: #a1ddf5; }
+    #create-user-form button[type="submit"] { background: #218739; }
+    #create-user-form button[type="submit"]:hover { background: #279c43; }
+    select.role-selected { background: #d72d32; border-color: #d72d32; color: #fff; }
+    select option { color: #fff; }
+    .user-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
+    .modify-user { background: #1769c2; }
+    .modify-user:hover { background: #207bdc; }
+    .delete-user { background: #d72d32; }
+    .delete-user:hover { background: #e13a3f; }
+    @media (max-width: 600px) {
+      .user-card { flex-wrap: wrap; }
+      .user-actions { width: 100%; gap: 8px; justify-content: flex-end; }
+      .user-actions button { flex: 0 0 auto; min-height: 36px; padding: 8px 12px; font-size: calc(13px - var(--desktop-font-reduction, 0px)); border-radius: 8px; }
+    }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+    :focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #new-usuario[aria-invalid="true"] { outline-color: #ff6b6b; }
+    #admin-status { min-height: 24px; margin: 16px 0; color: #eee; overflow-wrap: anywhere; }
+    #admin-status[data-error="true"] { color: #ffc5c5; }
+    #admin-status:empty { display: none; }
+    .list-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+    .list-header h2 { margin: 0; }
+    .list-tools { display: flex; gap: 8px; }
+    .list-tools button { min-height: 40px; padding: 10px 12px; font-size: calc(13px - var(--desktop-font-reduction, 0px)); white-space: nowrap; }
+    #user-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
+    .user-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid #494949; border-radius: 10px; }
+    .user-card div { min-width: 0; overflow-wrap: anywhere; }
+    .user-card strong { display: block; margin-bottom: 6px; }
+    .user-card p { margin: 4px 0 0; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+    .user-card button { flex-shrink: 0; }
+    dialog { color: #f5f5f5; background: #1b1b1b; border: 1px solid #666; border-radius: 16px; width: min(460px, calc(100% - 32px)); padding: 24px; max-height: 90dvh; overflow-y: auto; }
+    dialog::backdrop { background: rgb(0 0 0 / .8); }
+    dialog label { margin-top: 18px; }
+    dialog p { font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+    footer { margin-top: 30px; text-align: center; color: #bbb; font-size: calc(12px - var(--desktop-font-reduction, 0px)); }
+    @media (max-width: 600px) { .fields { grid-template-columns: 1fr; } section { padding: 18px; } .user-card { align-items: flex-start; } h1 { font-size: calc(23px - var(--desktop-font-reduction, 0px)); } }
+    /* Loader de entrada */
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: black;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      transition: opacity .4s ease;
+    }
+
+    #loader[hidden] { display: none; }
+    #loader.is-finished { opacity: 0; pointer-events: none; }
+
+    .logo-loader {
+      position: relative;
+      width: min(180px, 60vw);
+      aspect-ratio: 1;
+    }
+
+    .logo-base,
+    .logo-fill img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .logo-base { filter: grayscale(100%) brightness(0.5); }
+
+    .logo-fill {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      clip-path: inset(100% 0 0 0);
+    }
+
+    .logo-fill::after {
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.4), transparent);
+      transform: translateX(-100%) rotate(25deg);
+    }
+
+    #loader.is-running .logo-fill {
+      animation: llenar 2.2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+    }
+
+    #loader.is-running .logo-fill::after {
+      animation: brillo 2.2s ease-in-out forwards;
+    }
+
+    #loader.is-saving .logo-fill,
+    #loader.is-saving .logo-fill::after {
+      animation-iteration-count: infinite;
+    }
+    @keyframes llenar {
+      from { clip-path: inset(100% 0 0 0); }
+      to { clip-path: inset(0 0 0 0); }
+    }
+
+    @keyframes brillo {
+      from { transform: translateX(-100%) rotate(25deg); }
+      to { transform: translateX(100%) rotate(25deg); }
+    }
+
+    .fade-in { animation: fadeIn .4s ease-in-out; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #loader { transition: none; }
+      #loader.is-running .logo-fill { animation-duration: .01s; }
+      #loader.is-running .logo-fill::after, .fade-in { animation: none; }
+      #loader.is-saving .logo-fill { animation: none; clip-path: inset(0); }
+    }
+    #registration-success {
+      transform: scale(0.75);
+      background: #176b35;
+      border: 1px solid #55b879;
+      color: #fff;
+      max-width: 24rem;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+    }
+    #registration-success h2 { color: #fff; font-size: calc(1.5rem - var(--desktop-font-reduction, 0px)); margin: 1rem 0 0; }
+    #registration-success svg { display: block; margin: 0 auto; }
+    #menu-button { display: flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .5rem 1rem; border-radius: .875rem; background: #666; color: #fff; text-decoration: none; min-width: 120px; }
+    #menu-button:hover { background: #777; }
+    @media (min-width: 1024px) {
+      body.desktop-page.has-supervisor-sidebar { padding-top: 24px; }
+      #menu-button { display: none; }
+      main { max-width: 1280px; }
+      .users-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 22px; margin-bottom: 30px; }
+      .users-columns > section { min-width: 0; margin-top: 0; }
+      .users-columns .user-card { flex-wrap: wrap; }
+      .users-columns .user-actions { margin-left: auto; }
+    }
+    @media (min-width: 1024px) and (max-width: 1279px) {
+      .users-columns .list-header { flex-wrap: wrap; }
+    }
+    @media (max-width: 600px) {
+      #create-fields .fields { grid-template-columns: 1fr; }
+      header { flex-wrap: nowrap; gap: 10px; }
+      header h1 { flex: 1; min-width: 0; font-size: clamp(18px, 5vw, 23px); }
+      #menu-button { flex: 0 0 auto; min-width: 64px; min-height: 40px; padding: 8px 12px; font-size: calc(14px - var(--desktop-font-reduction, 0px)); border-radius: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loader" role="status" aria-label="Cargando pantalla" hidden>
+    <div class="logo-loader" aria-hidden="true">
+      <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo-base" alt="">
+      <div class="logo-fill">
+        <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="">
+      </div>
+    </div>
+  </div>
+  <main>
+    <img class="logo" src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="Claro">
+    <header><h1>Administrar usuarios</h1><a id="menu-button" class="button" href="index.html">Menu</a></header>
+    <p>Creá usuarios y actualizá sus claves o roles.</p>
+    <p id="admin-status" role="status" aria-live="polite"></p>
+    <div class="users-columns">
+    <section aria-labelledby="create-title">
+      <h2 id="create-title">Agregar usuario</h2>
+      <form id="create-user-form">
+        <fieldset id="create-fields">
+          <div class="fields">
+            <div><label for="new-apellidos">Apellido/s <span class="required-marker" aria-hidden="true">*</span></label><input id="new-apellidos" name="apellidos" autocomplete="family-name" maxlength="200" pattern=".*\S.*" required></div>
+            <div><label for="new-nombres">Nombre/s <span class="required-marker" aria-hidden="true">*</span></label><input id="new-nombres" name="nombres" autocomplete="given-name" maxlength="200" pattern=".*\S.*" required></div>
+            <div><label for="new-rol">Rol <span class="required-marker" aria-hidden="true">*</span></label><select id="new-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Terreno</option><option>Supervisor</option></select></div>
+            <div><label for="new-usuario">Usuario <span class="required-marker" aria-hidden="true">*</span></label><input id="new-usuario" name="usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="15" pattern="[a-zA-ZñÑ]{1,15}" title="Solo letras sin tildes, hasta 15 caracteres, sin espacios ni números." aria-describedby="new-usuario-error" required><p id="new-usuario-error" class="field-error" role="alert" hidden></p></div>
+            <div><label for="new-clave">Clave <span class="required-marker" aria-hidden="true">*</span></label><input id="new-clave" name="clave" type="password" autocomplete="new-password" maxlength="500" required></div>
+            <div><label for="new-supervisor">Supervisor (Opcional)</label><input id="new-supervisor" name="supervisor" maxlength="200"></div>
+          </div>
+          <p class="required-note">* Campos obligatorios</p>
+          <div class="actions"><button type="submit">Crear usuario</button></div>
+        </fieldset>
+      </form>
+    </section>
+    <section aria-labelledby="users-title">
+      <div class="list-header"><h2 id="users-title">Usuarios</h2><div class="list-tools"><button id="refresh-users" class="secondary" type="button">Actualizar lista</button><button id="toggle-users" class="secondary" type="button" aria-controls="user-list">Inactivos</button></div></div>
+      <label for="user-search">Buscar por usuario, nombre o rol</label>
+      <input id="user-search" type="search" placeholder="Buscar usuario" autocomplete="off">
+      <ul id="user-list"></ul>
+      <p id="empty-users" hidden>No hay usuarios para mostrar.</p>
+    </section>
+    </div>
+    <footer>© MovilGroup 2026. Todos los derechos reservados.</footer>
+  </main>
+  <dialog id="edit-user-dialog" aria-labelledby="edit-title" aria-describedby="edit-help">
+    <h2 id="edit-title">Modificar usuario</h2>
+    <p id="edit-help">Al cambiar la clave o el rol se cerrarán las sesiones anteriores de este usuario.</p>
+    <form id="edit-user-form">
+      <fieldset id="edit-fields">
+        <label for="edit-usuario">Usuario</label><input id="edit-usuario" name="usuario" readonly>
+        <label for="edit-rol">Rol</label><select id="edit-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Terreno</option><option>Supervisor</option></select>
+        <label for="edit-clave">Nueva clave (opcional)</label><input id="edit-clave" name="clave" type="password" autocomplete="new-password" maxlength="500" placeholder="Dejar vacía para conservar la actual">
+        <div class="actions"><button id="cancel-edit" class="secondary" type="button">Cancelar</button><button type="submit">Guardar cambios</button></div>
+      </fieldset>
+    </form>
+  </dialog>
+    <dialog id="registration-success" aria-labelledby="registration-success-title">
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
+      <h2 id="registration-success-title">Registro exitoso</h2>
+    </dialog>
+  <dialog id="delete-user-dialog" aria-labelledby="delete-title" aria-describedby="delete-help">
+    <h2 id="delete-title">Eliminar usuario</h2>
+    <p id="delete-help">Se dará de baja al usuario <strong id="delete-user-name"></strong> y se cerrarán sus sesiones. Sus datos y la fecha de baja se conservarán en la planilla.</p>
+    <form id="delete-user-form">
+      <div class="actions"><button id="cancel-delete" class="secondary" type="button">Cancelar</button><button class="delete-user" type="submit">Eliminar usuario</button></div>
+    </form>
+  </dialog>
+  <script src="usuarios.js"></script>
+</body>
+</html>

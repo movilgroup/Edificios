@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="auth.js"></script>
+  <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Buscar edificio</title>
@@ -35,6 +37,8 @@
       margin-bottom: 1.5rem;
     }
 
+    .search-description { margin: 12px 0 0; color: #bbb; font-size: calc(15px - var(--desktop-font-reduction, 0px)); line-height: 1.5; text-align: center; }
+
     .logo {
       display: block;
       height: auto;
@@ -45,7 +49,7 @@
 
     .site-footer {
       color: #bbb;
-      font-size: 13px;
+      font-size: calc(13px - var(--desktop-font-reduction, 0px));
       line-height: 1.5;
       margin-top: auto;
       padding-top: 28px;
@@ -81,7 +85,7 @@
 
     h1 {
       color: #ccc;
-      font-size: 18px;
+      font-size: calc(18px - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       margin: 0;
       text-align: center;
@@ -326,21 +330,21 @@
     }
     #tracking-confirmation-title {
       color: #bbb;
-      font-size: 0.85rem;
+      font-size: calc(0.85rem - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       letter-spacing: 0.08em;
       margin: 0 0 1rem;
       text-align: left;
       text-transform: uppercase;
     }
-    #tracking-confirmation-building { border-bottom: 1px solid #444; font-size: 1.6rem; font-weight: 600; margin: 0; padding-bottom: 1.25rem; }
+    #tracking-confirmation-building { border-bottom: 1px solid #444; font-size: calc(1.6rem - var(--desktop-font-reduction, 0px)); font-weight: 600; margin: 0; padding-bottom: 1.25rem; }
     #tracking-changes { display: grid; gap: 0.4rem; margin: 1rem 0; overflow-wrap: anywhere; }
     .tracking-change { display: grid; gap: 0.4rem; grid-template-columns: minmax(7rem, 0.8fr) minmax(0, 1.2fr); }
-    .tracking-change p { background: #252525; font-size: 0.85rem; line-height: 1.35; margin: 0; padding: 0.55rem 0.6rem; }
-    .tracking-change p:first-child { border-left: 3px solid #d72d32; border-radius: 0.4rem 0 0 0.4rem; color: #c9c9c9; font-size: 0.72rem; font-weight: 600; }
+    .tracking-change p { background: #252525; font-size: calc(0.85rem - var(--desktop-font-reduction, 0px)); line-height: 1.35; margin: 0; padding: 0.55rem 0.6rem; }
+    .tracking-change p:first-child { border-left: 3px solid #d72d32; border-radius: 0.4rem 0 0 0.4rem; color: #c9c9c9; font-size: calc(0.72rem - var(--desktop-font-reduction, 0px)); font-weight: 600; }
     .tracking-change p:last-child { border-radius: 0 0.4rem 0.4rem 0; }
     #tracking-confirmation .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; position: sticky; bottom: -1.5rem; background: #191919; border-top: 1px solid #363636; margin-top: 1.25rem; padding: 1rem 0; }
-    #tracking-confirmation .actions button { font-size: 0.82rem; line-height: 1.2; min-height: 3rem; padding: 0.6rem 0.45rem; }
+    #tracking-confirmation .actions button { font-size: calc(0.82rem - var(--desktop-font-reduction, 0px)); line-height: 1.2; min-height: 3rem; padding: 0.6rem 0.45rem; }
     #confirm-tracking { background: #218739; }
     #confirm-tracking:hover { background: #279c43; }
     #edit-tracking { background: #d72d32; }
@@ -362,7 +366,7 @@
 
     #technical-sheet-title {
       color: #bbb;
-      font-size: 0.85rem;
+      font-size: calc(0.85rem - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -374,7 +378,7 @@
       padding-bottom: 1.25rem;
     }
 
-    .sheet-heading h3 { font-size: 1.6rem; margin: 0 0 0.5rem; }
+    .sheet-heading h3 { font-size: calc(1.6rem - var(--desktop-font-reduction, 0px)); margin: 0 0 0.5rem; }
     .sheet-heading p { color: #bbb; line-height: 1.5; margin: 0; }
     .sheet-section {
       background: #202020;
@@ -382,7 +386,7 @@
       border-radius: 0.75rem;
       padding: 1rem;
     }
-    .sheet-section h3 { font-size: 1rem; margin: 0 0 1rem; }
+    .sheet-section h3 { font-size: calc(1rem - var(--desktop-font-reduction, 0px)); margin: 0 0 1rem; }
     .sheet-contact-list { display: grid; gap: 0.85rem; }
     .sheet-contact-card {
       background: #191919;
@@ -392,7 +396,7 @@
       overflow-wrap: anywhere;
       padding: 1rem;
     }
-    .sheet-contact-card h4 { color: #ddd; font-size: 0.9rem; margin: 0 0 0.85rem; }
+    .sheet-contact-card h4 { color: #ddd; font-size: calc(0.9rem - var(--desktop-font-reduction, 0px)); margin: 0 0 0.85rem; }
     .sheet-section dl {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -401,7 +405,7 @@
     }
     .sheet-section dt {
       color: #aaa;
-      font-size: 0.75rem;
+      font-size: calc(0.75rem - var(--desktop-font-reduction, 0px));
       line-height: 1.4;
       margin-bottom: 0.35rem;
     }
@@ -416,7 +420,7 @@
     .sheet-general dl > div { grid-column: span 3; }
     .sheet-general dl > .sheet-stat { grid-column: span 2; }
     .sheet-general dl > .sheet-full { grid-column: 1 / -1; }
-    .sheet-stat dd { font-size: 1.25rem; font-weight: bold; }
+    .sheet-stat dd { font-size: calc(1.25rem - var(--desktop-font-reduction, 0px)); font-weight: bold; }
     .sheet-visits {
       border-top: 1px solid #414141;
       padding-top: 1rem;
@@ -432,13 +436,13 @@
       display: inline-block;
       padding: 0.15rem 0.65rem;
       border-radius: 0.35rem;
-      font-size: 0.85rem;
+      font-size: calc(0.85rem - var(--desktop-font-reduction, 0px));
       font-weight: bold;
     }
     .sheet-value-yes { background: #173d27; color: #a6e3b8; }
     .sheet-value-no { background: #3a2b2b; color: #efb7b7; }
     .sheet-follow-up-value { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-    .sheet-modified-at { color: #bbb; font-size: 0.75rem; }
+    .sheet-modified-at { color: #bbb; font-size: calc(0.75rem - var(--desktop-font-reduction, 0px)); }
     #technical-sheet-status:empty { display: none; }
     #technical-sheet-dialog > .actions {
       position: sticky;
@@ -460,7 +464,7 @@
       padding: 2.5rem 1.5rem;
       text-align: center;
     }
-    #registration-success h2 { color: #fff; font-size: 1.5rem; margin: 1rem 0 0; }
+    #registration-success h2 { color: #fff; font-size: calc(1.5rem - var(--desktop-font-reduction, 0px)); margin: 1rem 0 0; }
     #registration-success svg { display: block; margin: 0 auto; }
 
     #status {
@@ -584,6 +588,17 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    @media (min-width: 1024px) {
+      body.desktop-page.has-supervisor-sidebar { padding: 24px 0 0 252px; }
+      main { max-width: 1280px; padding: 24px 20px 36px; }
+      .page-header { align-items: flex-start; margin-bottom: 24px; }
+      .page-header h1 { color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; text-align: left; }
+      .search-description { text-align: left; }
+      #building-search-menu .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #search-by-next-visit { grid-column: auto; }
+      body.has-supervisor-sidebar #building-search-menu .actions > .button { display: none; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #loader { transition: none; }
       #loader.is-running .logo-fill { animation-duration: .01s; }
@@ -608,6 +623,7 @@
     <header class="page-header">
       <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo" alt="Claro">
       <h1>Buscar edificio</h1>
+      <p class="search-description">Buscá tus registros por nombre del edificio o por dirección, o podés buscar por fecha de próxima visita programada.</p>
     </header>
     <section id="building-search-menu" aria-label="Opciones de búsqueda">
       <div class="actions">
@@ -616,6 +632,13 @@
         <button id="search-by-next-visit" type="button">Próxima Visita</button>
         <a class="button" href="index.html">Menu</a>
       </div>
+      <section class="building-browser desktop-building-browser" aria-label="Edificios cargados">
+        <label for="dashboard-building-search">Buscar edificios</label>
+        <input id="dashboard-building-search" type="search" placeholder="Buscar por nombre o dirección" autocomplete="off" disabled>
+        <p id="dashboard-building-status" role="status" aria-live="polite"></p>
+        <button id="dashboard-building-retry" type="button" hidden>Reintentar</button>
+        <ul id="dashboard-building-list" aria-label="Todos los edificios cargados"></ul>
+      </section>
     </section>
 
     <form id="building-search-form" method="get" target="search-response" hidden>
@@ -732,7 +755,7 @@
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   <script>
-    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwoJu17H-UPp-ZW_XcjPW1RT6vArcSJi5l5m60G6Hr_dQGjPT5OKSLIHu5hyFueTR5d/exec";
+    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx84MU5EuxZyf9pbfnEU8u361aNo-0pY7wAHCK_ePxBhsKCbpDl4fhCPgrMwP8zmYnjfA/exec";
     const buildingSearchMenu = document.getElementById("building-search-menu");
     const searchForm = document.getElementById("building-search-form");
     const searchFrame = document.querySelector('iframe[name="search-response"]');
@@ -774,6 +797,9 @@
     let searchResponseTimeout;
     let technicalSheetResponseTimeout;
     let preserveStatusAfterReset = false;
+    const directParameters = new URLSearchParams(window.location.search);
+    const directBuildingId = directParameters.get("edificio");
+    let directFollowUp = directParameters.get("accion") === "seguimiento" && Boolean(directBuildingId);
 
     function isResponseFromFrame(event, targetFrame) {
       let source = event.source;
@@ -883,7 +909,7 @@
           ["Instalación de caja", "instalacionCaja"], ["Permisos de acciones", "permisosAcciones"],
           ["Acciones comerciales", "accionesComerciales"], ["Ventas", "ventas"]
         ]],
-        ["Observaciones", [["Registro inicial", "observaciones"], ["Edición", "observacionesEdicion"]]]
+        ["Observaciones", [["Venta fuera de zona", "ventaFueraZona"], ["Registro inicial", "observaciones"], ["Edición", "observacionesEdicion"]]]
       ];
 
       sections.forEach(function (sectionData, sectionIndex) {
@@ -973,6 +999,7 @@
         technicalSheetStatus.textContent = "No llegó respuesta al cargar la ficha técnica.";
         if (!technicalSheetDialog.open) technicalSheetDialog.showModal();
       }, 20000);
+      if (!edificioAuth.authorizeForm(technicalSheetForm)) return;
       technicalSheetForm.submit();
     }
 
@@ -1049,6 +1076,7 @@
         followUpButton.addEventListener("click", function () {
           document.title = "Seguimiento";
           document.querySelector(".page-header h1").textContent = "Seguimiento";
+          document.querySelector(".search-description").hidden = true;
           document.getElementById("tracking-building-name").textContent = building.nombre || "Edificio";
           buildingIdInput.value = String(building.id);
           followUpFields.forEach(function (field) {
@@ -1166,6 +1194,7 @@
         setSearchPending(false);
         searchStatus.textContent = "No llegó respuesta de la búsqueda. Intentá nuevamente.";
       }, 20000);
+      if (!edificioAuth.authorizeForm(searchForm)) return;
       searchForm.submit();
     });
 
@@ -1232,6 +1261,7 @@
         window.pageLoader.hideSearch();
         status.textContent = "No llegó confirmación. La consulta podría haberse guardado; revisá la planilla antes de reintentar.";
       }, 20000);
+      if (!edificioAuth.authorizeForm(form)) return;
       form.submit();
     });
 
@@ -1249,6 +1279,7 @@
         buildingSearchMenu.hidden = false;
         document.title = "Buscar edificio";
         document.querySelector(".page-header h1").textContent = "Buscar edificio";
+        document.querySelector(".search-description").hidden = false;
         followUpFields.forEach(function (field) {
           field.classList.remove("has-selection");
         });
@@ -1256,6 +1287,23 @@
     });
 
     window.addEventListener("message", function (event) {
+      if (directFollowUp && isResponseFromFrame(event, searchFrame) &&
+          event.data && event.data.type === "edificio-list") {
+        directFollowUp = false;
+        window.clearTimeout(searchResponseTimeout);
+        setSearchPending(false);
+        const building = event.data.success && Array.isArray(event.data.results)
+          ? event.data.results.find(function (item) { return String(item.id) === directBuildingId; }) : null;
+        if (!building) {
+          searchStatus.textContent = event.data.success ? "No se encontró el edificio."
+            : event.data.message || "No se pudo cargar el edificio.";
+          buildingSearchMenu.hidden = false;
+          return;
+        }
+        renderSearchResults([building]);
+        searchResults.querySelector(".follow-up-button").click();
+        return;
+      }
       if (isResponseFromFrame(event, technicalSheetFrame) &&
           event.data &&
           event.data.type === "edificio-technical-sheet") {
@@ -1386,6 +1434,25 @@
         }
       });
     })();
+    if (directBuildingId && directParameters.get("accion") === "ficha") {
+      openTechnicalSheet({ id: directBuildingId });
+    } else if (directFollowUp) {
+      buildingSearchMenu.hidden = true;
+      searchStatus.textContent = "Cargando edificio...";
+      searchForm.action = GOOGLE_APPS_SCRIPT_URL;
+      const action = searchForm.querySelector('input[name="action"]');
+      action.value = "listarEdificios";
+      setSearchPending(true);
+      searchResponseTimeout = window.setTimeout(function () {
+        directFollowUp = false;
+        setSearchPending(false);
+        buildingSearchMenu.hidden = false;
+        searchStatus.textContent = "No llegó respuesta al cargar el edificio. Intentá nuevamente.";
+      }, 20000);
+      if (edificioAuth.authorizeForm(searchForm)) searchForm.submit();
+      action.value = "buscarEdificios";
+    }
   </script>
+  <script src="edificios.js"></script>
 </body>
 </html>

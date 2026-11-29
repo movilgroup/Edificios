@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="auth.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Edificio Nuevo</title>
@@ -45,7 +46,7 @@
 
     .site-footer {
       color: #bbb;
-      font-size: 13px;
+      font-size: calc(13px - var(--desktop-font-reduction, 0px));
       line-height: 1.5;
       margin-top: auto;
       padding-top: 28px;
@@ -81,7 +82,7 @@
 
     h1 {
       color: #ccc;
-      font-size: 18px;
+      font-size: calc(18px - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       margin: 0;
       text-align: center;
@@ -106,6 +107,9 @@
     #observaciones-edicion-label[hidden] {
       display: none;
     }
+
+    .out-of-zone-option { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .out-of-zone-option input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: #d72d32; }
 
     input,
     select,
@@ -157,11 +161,11 @@
     .management-count {
       background: #383838;
       border-radius: 1rem;
-      font-size: 0.75rem;
+      font-size: calc(0.75rem - var(--desktop-font-reduction, 0px));
       padding: 0.2rem 0.55rem;
       white-space: nowrap;
     }
-    .management-hint { color: #aaa; font-size: 0.8rem; margin: 0; padding: 0.2rem 1rem 0.7rem; }
+    .management-hint { color: #aaa; font-size: calc(0.8rem - var(--desktop-font-reduction, 0px)); margin: 0; padding: 0.2rem 1rem 0.7rem; }
     .management-options { display: grid; gap: 0.4rem; padding: 0 0.6rem 0.6rem; }
     .management-options label {
       align-items: center;
@@ -169,7 +173,7 @@
       border-radius: 0.5rem;
       cursor: pointer;
       display: flex;
-      font-size: 0.9rem;
+      font-size: calc(0.9rem - var(--desktop-font-reduction, 0px));
       gap: 0.7rem;
       line-height: 1.4;
       min-height: 2.75rem;
@@ -191,7 +195,7 @@
       border: 1px solid #45634d;
       border-radius: 0.5rem;
       color: #d3e8d9;
-      font-size: 0.8rem;
+      font-size: calc(0.8rem - var(--desktop-font-reduction, 0px));
       line-height: 1.4;
       overflow-wrap: anywhere;
       padding: 0.35rem 0.6rem;
@@ -201,7 +205,7 @@
       align-items: center;
       color: #bbb;
       display: flex;
-      font-size: 0.875rem;
+      font-size: calc(0.875rem - var(--desktop-font-reduction, 0px));
       gap: 0.6rem;
     }
 
@@ -305,7 +309,7 @@
 
     #acronimo-texto-hint {
       color: #bbb;
-      font-size: 0.8rem;
+      font-size: calc(0.8rem - var(--desktop-font-reduction, 0px));
       text-align: center;
     }
 
@@ -441,7 +445,7 @@
       justify-content: center;
       min-height: 3rem;
       padding: 0.5rem;
-      font-size: 1.5rem;
+      font-size: calc(1.5rem - var(--desktop-font-reduction, 0px));
     }
 
     #status {
@@ -468,7 +472,7 @@
 
     dialog h2 {
       color: #ddd;
-      font-size: 1.15rem;
+      font-size: calc(1.15rem - var(--desktop-font-reduction, 0px));
       font-weight: 600;
       margin: 0 0 1rem;
       text-align: center;
@@ -482,7 +486,7 @@
     }
     #confirmation-title {
       color: #bbb;
-      font-size: 0.85rem;
+      font-size: calc(0.85rem - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       letter-spacing: 0.08em;
       text-align: left;
@@ -490,17 +494,17 @@
     }
     #record-summary { display: grid; gap: 1rem; overflow-wrap: anywhere; }
     .sheet-heading { border-bottom: 1px solid #444; padding-bottom: 1.25rem; }
-    .sheet-heading h3 { font-size: 1.6rem; margin: 0 0 0.5rem; }
+    .sheet-heading h3 { font-size: calc(1.6rem - var(--desktop-font-reduction, 0px)); margin: 0 0 0.5rem; }
     .sheet-heading p { color: #bbb; margin: 0; line-height: 1.5; }
     .sheet-section { background: #202020; border: 1px solid #363636; border-radius: 0.75rem; padding: 1rem; }
-    .sheet-section h3 { font-size: 1rem; margin: 0 0 1rem; }
+    .sheet-section h3 { font-size: calc(1rem - var(--desktop-font-reduction, 0px)); margin: 0 0 1rem; }
     .sheet-section dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; margin: 0; }
-    .sheet-section dt { color: #aaa; font-size: 0.75rem; margin-bottom: 0.35rem; }
+    .sheet-section dt { color: #aaa; font-size: calc(0.75rem - var(--desktop-font-reduction, 0px)); margin-bottom: 0.35rem; }
     .sheet-section dd { margin: 0; line-height: 1.5; white-space: pre-line; }
     .sheet-section .sheet-full { grid-column: 1 / -1; }
     .sheet-section.sheet-general dl { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .sheet-stat { grid-column: span 2; }
-    .sheet-stat dd { font-size: 1.25rem; font-weight: bold; }
+    .sheet-stat dd { font-size: calc(1.25rem - var(--desktop-font-reduction, 0px)); font-weight: bold; }
     #dialog-status:empty { display: none; }
     .dialog-actions { position: sticky; bottom: -1.5rem; background: #191919; border-top: 1px solid #363636; margin-top: 1.25rem; padding: 1rem 0; }
     .dialog-actions > button { flex: 1; }
@@ -520,7 +524,7 @@
       padding: 2.5rem 1.5rem;
       text-align: center;
     }
-    #registration-success h2 { color: #fff; font-size: 1.5rem; margin: 1rem 0 0; }
+    #registration-success h2 { color: #fff; font-size: calc(1.5rem - var(--desktop-font-reduction, 0px)); margin: 1rem 0 0; }
     #registration-success svg { display: block; margin: 0 auto; }
 
     .summary {
@@ -535,7 +539,7 @@
       border-left: 3px solid #d72d32;
       border-radius: 0.4rem 0 0 0.4rem;
       color: #c9c9c9;
-      font-size: 0.72rem;
+      font-size: calc(0.72rem - var(--desktop-font-reduction, 0px));
       font-weight: 600;
       letter-spacing: 0.02em;
       padding: 0.55rem 0.6rem;
@@ -544,7 +548,7 @@
     .summary dd {
       background: #252525;
       border-radius: 0 0.4rem 0.4rem 0;
-      font-size: 0.85rem;
+      font-size: calc(0.85rem - var(--desktop-font-reduction, 0px));
       line-height: 1.35;
       margin: 0;
       min-width: 0;
@@ -554,7 +558,7 @@
 
     #dialog-status {
       color: #ddd;
-      font-size: 0.8rem;
+      font-size: calc(0.8rem - var(--desktop-font-reduction, 0px));
       min-height: 1.2em;
     }
 
@@ -564,7 +568,7 @@
     }
 
     .dialog-actions > button {
-      font-size: 0.82rem;
+      font-size: calc(0.82rem - var(--desktop-font-reduction, 0px));
       line-height: 1.2;
       min-height: 3rem;
       padding: 0.6rem 0.45rem;
@@ -695,6 +699,14 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    @media (min-width: 1024px) {
+      body.desktop-page.has-supervisor-sidebar { padding: 24px 0 0 252px; }
+      main { max-width: 1280px; padding: 24px 20px 36px; }
+      .page-header { align-items: flex-start; }
+      #page-title { color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; text-align: left; }
+      #building-form { max-width: 42rem; width: 100%; align-self: center; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #loader { transition: none; }
       #loader.is-running .logo-fill { animation-duration: .01s; }
@@ -761,8 +773,8 @@
 
           <input id="google-maps" name="googleMaps" type="hidden">
         <label for="coordenadas">Coordenadas</label>
-        <input id="coordenadas" name="coordenadas" type="text" placeholder="-34.6037, -58.3816" autocomplete="off" aria-describedby="coordinates-hint">
-        <p id="coordinates-hint" class="hint">Copia las coordenadas (latitud, longitud) de Google Maps</p>
+        <input id="coordenadas" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="coordinates-hint">
+        <p id="coordinates-hint" class="hint">Pegá coordenadas de Google Maps o un Plus Code, por ejemplo: 6W6Q+XW4 Curuzú Cuatiá, Corrientes.</p>
 
         <label for="torres">Torres</label>
         <input id="torres" name="torres" type="number" min="0" step="1" value="0" required>
@@ -892,6 +904,13 @@
         </div>
       </fieldset>
 
+      <div id="out-of-zone-field">
+        <label class="out-of-zone-option" for="venta-fuera-zona">
+          <input id="venta-fuera-zona" type="checkbox">
+          <span>Venta fuera de zona</span>
+        </label>
+        <input id="venta-fuera-zona-value" name="ventaFueraZona" type="hidden" value="No">
+      </div>
       <label id="observaciones-label" for="observaciones">Observaciones</label>
       <textarea id="observaciones" name="observaciones"></textarea>
       <label id="observaciones-edicion-label" for="observaciones-edicion" hidden>Observaciones</label>
@@ -934,7 +953,7 @@
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   <script>
-    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwoJu17H-UPp-ZW_XcjPW1RT6vArcSJi5l5m60G6Hr_dQGjPT5OKSLIHu5hyFueTR5d/exec";
+    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx84MU5EuxZyf9pbfnEU8u361aNo-0pY7wAHCK_ePxBhsKCbpDl4fhCPgrMwP8zmYnjfA/exec";
     const form = document.getElementById("building-form");
     const frame = document.querySelector('iframe[name="submit-frame"]');
     const editLoadForm = document.getElementById("edit-load-form");
@@ -1020,6 +1039,12 @@
     });
     const observationsLabel = document.getElementById("observaciones-label");
     const observationsInput = document.getElementById("observaciones");
+    const outOfZone = document.getElementById("venta-fuera-zona");
+    const outOfZoneValue = document.getElementById("venta-fuera-zona-value");
+    function syncOutOfZone() {
+      outOfZoneValue.value = outOfZone.checked ? "Si" : "No";
+    }
+    outOfZone.addEventListener("change", syncOutOfZone);
     const editObservationsLabel = document.getElementById("observaciones-edicion-label");
     const editObservationsInput = document.getElementById("observaciones-edicion");
     const status = document.getElementById("status");
@@ -1042,6 +1067,17 @@
         source = parent;
       }
       return source === targetFrame.contentWindow;
+    }
+
+    function parsePlusCode(value) {
+      const match = String(value || "").trim().match(/^((?:[23456789CFGHJMPQRVWX]{2}){1,4})\+([23456789CFGHJMPQRVWX]{2,7})(?:\s+(.+))?$/i);
+      if (!match) return "";
+      const code = match[1].toUpperCase();
+      const locality = String(match[3] || "").trim();
+      if (code.length < 8 && !locality) return "";
+      const alphabet = "23456789CFGHJMPQRVWX";
+      if (code.length === 8 && (alphabet.indexOf(code[0]) > 8 || alphabet.indexOf(code[1]) > 17)) return "";
+      return code + "+" + match[2].toUpperCase() + (locality ? " " + locality : "");
     }
 
     function parseCoordinates(value) {
@@ -1077,11 +1113,12 @@
 
     function getMapUrl() {
       const coordinates = parseCoordinates(coordinatesInput.value);
-      const query = coordinates
+      const plusCode = parsePlusCode(coordinatesInput.value);
+      const query = plusCode || (coordinates
         ? coordinates.latitude + "," + coordinates.longitude
         : [document.getElementById("calle").value, document.getElementById("altura").value]
           .filter(Boolean)
-          .join(" ");
+          .join(" "));
 
       return query
         ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query)
@@ -1093,8 +1130,8 @@
     }
 
     function validateCoordinates() {
-      const message = coordinatesInput.value.trim() && !parseCoordinates(coordinatesInput.value)
-        ? "Pegá coordenadas válidas como latitud, longitud."
+      const message = coordinatesInput.value.trim() && !parseCoordinates(coordinatesInput.value) && !parsePlusCode(coordinatesInput.value)
+        ? "Pegá latitud, longitud o un Plus Code válido. Los códigos cortos deben incluir la localidad."
         : "";
 
       coordinatesInput.setCustomValidity(message);
@@ -1255,6 +1292,9 @@
 
     function loadEditRecord(buildingId) {
       isEditMode = true;
+      document.getElementById("out-of-zone-field").hidden = true;
+      outOfZone.disabled = true;
+      outOfZoneValue.disabled = true;
       const consultationLink = document.getElementById("menu-button");
       consultationLink.textContent = "Consulta / Visita";
       consultationLink.href = "Consulta.html";
@@ -1289,6 +1329,7 @@
         window.pageLoader.hideSaving();
         status.textContent = "No llegó respuesta al cargar el edificio.";
       }, 20000);
+      if (!edificioAuth.authorizeForm(editLoadForm)) return;
       editLoadForm.submit();
     }
 
@@ -1305,7 +1346,7 @@
         ["Datos generales", [["Vendedor", "vendedor"], ["Tipo de Proyecto", "tipoProyecto"], ["Coordenadas", "coordenadas"], ["Torres", "torres"], ["Pisos", "pisos"], ["Deptos", "deptos"]]],
         ["Contactos", [["Nombre y Apellido", "administrador"], ["Cargo", "cargo"], ["Telefono", "telefono"], ["Correo", "correo"]]],
         ["Competencia", [["¿Presencia de la competencia?", "presenciaCompetencia"], ["Empresa", "empresa"], ["Promoción de la competencia", "promocionCompetencia"]]],
-        ["Observaciones", [["Detalle", "observaciones"]]]
+        ["Observaciones", [["Venta fuera de zona", "ventaFueraZona"], ["Detalle", "observaciones"]]]
       ];
       sections.forEach(function (data, index) {
         const section = document.createElement("section");
@@ -1406,7 +1447,21 @@
     const promotionField = document.getElementById("competition-promotion-field");
     const promotionSelect = document.getElementById("promocion-competencia");
     const projectTypeSelect = document.getElementById("tipo-proyecto");
-    const sellerSelect = document.getElementById("vendedor");
+    let sellerSelect = document.getElementById("vendedor");
+    const sellerSession = edificioAuth.session();
+    const assignedSeller = !edificioAuth.hasRole("Supervisor") &&
+      !new URLSearchParams(window.location.search).get("editar");
+    if (assignedSeller) {
+      const sellerInput = document.createElement("input");
+      sellerInput.type = "text";
+      sellerInput.id = sellerSelect.id;
+      sellerInput.name = sellerSelect.name;
+      sellerInput.required = true;
+      sellerInput.readOnly = true;
+      sellerInput.defaultValue = String(sellerSession.nombre || sellerSession.usuario || "").trim();
+      sellerSelect.replaceWith(sellerInput);
+      sellerSelect = sellerInput;
+    }
     const sellersFrame = document.querySelector('iframe[name="sellers-frame"]');
     const sellersStatus = document.getElementById("sellers-status");
     const sellersSpinner = document.getElementById("sellers-spinner");
@@ -1429,6 +1484,14 @@
     }
 
     function loadSellers() {
+      if (assignedSeller) {
+        sellersReady = true;
+        sellersSpinner.hidden = true;
+        sellersStatus.textContent = "";
+        retrySellersButton.hidden = true;
+        updateSellerStyle();
+        return;
+      }
       window.pageLoader.showSaving("Cargando vendedores");
       window.clearTimeout(sellersResponseTimeout);
       sellersReady = false;
@@ -1443,7 +1506,17 @@
       sellersResponseTimeout = window.setTimeout(function () {
         showSellersError("No llegó respuesta al cargar los vendedores. Intentá nuevamente.");
       }, 20000);
-      sellersFrame.src = GOOGLE_APPS_SCRIPT_URL + "?action=obtenerVendedores&t=" + Date.now();
+      const sellersRequest = document.createElement("form");
+      sellersRequest.action = GOOGLE_APPS_SCRIPT_URL;
+      sellersRequest.target = sellersFrame.name;
+      sellersRequest.hidden = true;
+      const sellersAction = document.createElement("input");
+      sellersAction.name = "action";
+      sellersAction.value = "obtenerVendedores";
+      sellersRequest.appendChild(sellersAction);
+      document.body.appendChild(sellersRequest);
+      if (edificioAuth.authorizeForm(sellersRequest)) sellersRequest.submit();
+      sellersRequest.remove();
     }
 
     retrySellersButton.addEventListener("click", loadSellers);
@@ -1492,6 +1565,7 @@
       validateCoordinates();
       syncContacts();
       syncManagement();
+      syncOutOfZone();
       if (isEditMode) syncNextVisitDate();
       if (!form.reportValidity()) {
         return;
@@ -1524,6 +1598,7 @@
       }, 20000);
       dialog.close();
       form.action = GOOGLE_APPS_SCRIPT_URL;
+      if (!edificioAuth.authorizeForm(form)) return;
       form.submit();
     });
 
@@ -1541,6 +1616,7 @@
         syncContacts();
         syncManagement();
         managementSelect.open = false;
+        syncOutOfZone();
         updateMapUrl();
         validateCoordinates();
         updateSellerStyle();
@@ -1668,7 +1744,7 @@
         return contact;
       });
       try {
-        localStorage.setItem(draftKey, JSON.stringify({ fields: fields, contacts: contacts, management: managementInput.value }));
+        localStorage.setItem(draftKey, JSON.stringify({ fields: fields, contacts: contacts, management: managementInput.value, ventaFueraZona: outOfZone.checked }));
         draftDirty = true;
       } catch (error) { console.error(error); }
     }
@@ -1678,9 +1754,12 @@
         const draft = JSON.parse(localStorage.getItem(draftKey) || "null");
         if (!draft || !draft.fields || !Array.isArray(draft.contacts)) return;
         form.querySelectorAll('input[name]:not([type="hidden"]), select[name], textarea[name]').forEach(function (field) {
+          if (assignedSeller && field.name === "vendedor") return;
           if (typeof draft.fields[field.name] === "string") field.value = draft.fields[field.name];
         });
         draftSeller = typeof draft.fields.vendedor === "string" ? draft.fields.vendedor : "";
+        outOfZone.checked = draft.ventaFueraZona === true;
+        syncOutOfZone();
         contactsContainer.replaceChildren();
         (draft.contacts.length ? draft.contacts : [{}]).forEach(function (contact, index) {
           createContactCard(index + 1);

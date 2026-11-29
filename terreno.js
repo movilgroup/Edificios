@@ -1,0 +1,154 @@
+(function () {
+  "use strict";
+  const date = document.getElementById("terrain-date");
+  const sellerFilter = document.getElementById("terrain-seller");
+  const clear = document.getElementById("terrain-clear-date");
+  const status = document.getElementById("terrain-status");
+  let records = [];
+  let ready = false;
+
+  function sellerName(record) {
+    return String(record.vendedor || "").trim().replace(/\s+/g, " ");
+  }
+
+  function populateSellers() {
+    const selected = sellerFilter.value;
+    const names = new Map();
+    records.forEach(function (record) {
+      const name = sellerName(record);
+      const key = name.toLocaleLowerCase("es");
+      if (name && !names.has(key)) names.set(key, name);
+    });
+    sellerFilter.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "Todos los vendedores";
+    sellerFilter.appendChild(all);
+    Array.from(names.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], "es"); }).forEach(function (entry) {
+      const option = document.createElement("option");
+      option.value = entry[0];
+      option.textContent = entry[1];
+      sellerFilter.appendChild(option);
+    });
+    sellerFilter.value = names.has(selected) ? selected : "";
+  }
+
+  function renderChart(filtered) {
+    const grouped = new Map();
+    filtered.forEach(function (record) {
+      const seller = String(record.vendedor || "").trim().replace(/\s+/g, " ") || "Sin vendedor";
+      const key = seller.toLocaleLowerCase("es");
+      if (!grouped.has(key)) grouped.set(key, { seller: seller, count: 0 });
+      grouped.get(key).count += 1;
+    });
+    const groups = Array.from(grouped.values()).sort(function (a, b) {
+      return b.count - a.count || a.seller.localeCompare(b.seller, "es");
+    });
+    const bars = document.getElementById("terrain-chart-bars");
+    const axis = document.getElementById("terrain-chart-axis");
+    const empty = document.getElementById("terrain-chart-empty");
+    bars.replaceChildren();
+    axis.replaceChildren();
+    empty.hidden = groups.length > 0;
+    empty.textContent = "No hay relevamientos para mostrar en este período.";
+    axis.hidden = !groups.length;
+    if (!groups.length) return;
+    const step = Math.max(1, Math.ceil(groups[0].count / 3));
+    const maximum = step * 3;
+    groups.forEach(function (group) {
+      const row = document.createElement("li");
+      const label = document.createElement("span");
+      label.className = "terrain-bar-label";
+      label.textContent = group.seller;
+      const track = document.createElement("div");
+      track.className = "terrain-bar-track";
+      const bar = document.createElement("span");
+      bar.className = "terrain-bar";
+      bar.style.width = (group.count / maximum * 100) + "%";
+      bar.textContent = group.count;
+      track.appendChild(bar);
+      row.append(label, track);
+      bars.appendChild(row);
+    });
+    for (let index = 0; index <= 3; index += 1) {
+      const tick = document.createElement("span");
+      tick.textContent = index * step;
+      axis.appendChild(tick);
+    }
+  }
+
+  function renderSellers(filtered) {
+    const body = document.getElementById("terrain-sellers-body");
+    const grouped = new Map();
+    filtered.forEach(function (record) {
+      const supervisor = String(record.supervisor || "").trim().replace(/\s+/g, " ");
+      const seller = String(record.vendedor || "").trim().replace(/\s+/g, " ");
+      const key = JSON.stringify([supervisor.toLocaleLowerCase("es"), seller.toLocaleLowerCase("es")]);
+      if (!grouped.has(key)) grouped.set(key, { supervisor: supervisor || "Sin supervisor", seller: seller || "Sin vendedor", count: 0 });
+      grouped.get(key).count += 1;
+    });
+    body.replaceChildren();
+    if (!filtered.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 4;
+      cell.className = "terrain-table-empty";
+      cell.textContent = "No hay relevamientos para la fecha seleccionada.";
+      row.appendChild(cell);
+      body.appendChild(row);
+      return;
+    }
+    Array.from(grouped.values()).sort(function (a, b) {
+      return b.count - a.count || a.seller.localeCompare(b.seller, "es");
+    }).forEach(function (group) {
+      const row = document.createElement("tr");
+      const percentage = new Intl.NumberFormat("es", { style: "percent", maximumFractionDigits: 0 }).format(group.count / filtered.length);
+      [group.supervisor, group.seller, group.count, percentage].forEach(function (value) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      body.appendChild(row);
+    });
+  }
+
+  function render() {
+    if (!ready) return;
+    const filtered = records.filter(function (record) {
+      return (!date.value || record.fecha === date.value) &&
+        (!sellerFilter.value || sellerName(record).toLocaleLowerCase("es") === sellerFilter.value);
+    });
+    const sellers = new Set(filtered.map(function (record) {
+      return String(record.vendedor || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+    }).filter(Boolean));
+    document.getElementById("terrain-total").textContent = filtered.length;
+    document.getElementById("terrain-active-sellers").textContent = sellers.size;
+    renderSellers(filtered);
+    renderChart(filtered);
+    clear.hidden = !date.value;
+    status.textContent = date.value ? "Relevamientos del " + date.value.split("-").reverse().join("/") + "." : "Todos los relevamientos.";
+    if (sellerFilter.value) status.textContent += " Vendedor: " + sellerFilter.selectedOptions[0].textContent + ".";
+  }
+
+  // La fuente de datos debe proporcionar fecha (yyyy-MM-dd), vendedor y supervisor por registro.
+  window.terrenoDashboard = {
+    getRecords: function () { return ready ? records.slice() : null; },
+    setRecords: function (values) {
+      if (!Array.isArray(values)) throw new TypeError("Los relevamientos deben ser una lista.");
+      records = values;
+      populateSellers();
+      ready = true;
+      date.disabled = false;
+      sellerFilter.disabled = false;
+      render();
+      window.dispatchEvent(new CustomEvent("terrain-records-updated", { detail: records.slice() }));
+    }
+  };
+  date.addEventListener("change", render);
+  sellerFilter.addEventListener("change", render);
+  clear.addEventListener("click", function () {
+    date.value = "";
+    render();
+    date.focus();
+  });
+})();

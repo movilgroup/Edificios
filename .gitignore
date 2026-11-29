@@ -1,0 +1,11 @@
+# Temporary tools and preview files
+/tmp/
+
+# Generated documents
+/output/
+
+# Separate Sites checkout
+/sites/
+
+# Local logs
+*.log
