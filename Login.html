@@ -27,7 +27,6 @@
     .logo-base { filter: grayscale(100%) brightness(.5); }
     .logo-fill { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); animation: llenar 2.2s cubic-bezier(.65, 0, .35, 1) infinite; }
     @keyframes llenar { 0% { clip-path: inset(100% 0 0 0); } 70%, 100% { clip-path: inset(0 0 0 0); } }
-    @media (prefers-reduced-motion: reduce) { .logo-fill { animation: none; clip-path: inset(0); } }
   </style>
 </head>
 <body>

@@ -84,6 +84,9 @@ function runAuthTests(source, existingDateColumns) {
   const terrainSellers = adminPost({ action: "obtenerVendedores", rolVendedor: "Terreno" });
   assert(terrainSellers.success && terrainSellers.record.rolVendedor === "Terreno" &&
     terrainSellers.results.join(",") === "Terreno", "Survey seller list includes only Terreno users");
+  const buildingSellers = adminPost({ action: "obtenerVendedores", rolVendedor: "Edificios" });
+  assert(buildingSellers.success && buildingSellers.record.rolVendedor === "Edificios" &&
+    buildingSellers.results.join(",") === "Edificio", "New building seller list excludes Supervisor and Terreno users");
   assert(api.readSellers().length === 3, "Unfiltered seller list remains available to existing building forms");
   rows[3][4] = " terrero ";
   assert(api.readSellers("Terreno").join(",") === "Terreno", "Terreno filter normalizes legacy role spelling");

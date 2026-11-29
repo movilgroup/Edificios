@@ -600,13 +600,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      #loader { transition: none; }
-      #loader.is-running .logo-fill { animation-duration: .01s; }
-      #loader.is-running .logo-fill::after, .fade-in { animation: none; }
-      #loader.is-searching .logo-fill {
-        animation: none;
-        clip-path: inset(0);
-      }
+      .fade-in { animation: none; }
     }
   </style>
 </head>
@@ -1365,7 +1359,6 @@
       const content = document.querySelector("main");
       const logo = loader.querySelector(".logo-base");
       const fill = loader.querySelector(".logo-fill");
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let finished = false;
       let started = false;
       let searchActive = false;
@@ -1380,7 +1373,7 @@
         content.inert = false;
         content.removeAttribute("aria-busy");
         content.classList.add("fade-in");
-        hideTimeout = window.setTimeout(function () { loader.hidden = true; }, reducedMotion ? 0 : 400);
+        hideTimeout = window.setTimeout(function () { loader.hidden = true; }, 400);
       }
 
       function startLoader() {

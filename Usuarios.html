@@ -153,10 +153,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      #loader { transition: none; }
-      #loader.is-running .logo-fill { animation-duration: .01s; }
-      #loader.is-running .logo-fill::after, .fade-in { animation: none; }
-      #loader.is-saving .logo-fill { animation: none; clip-path: inset(0); }
+      .fade-in { animation: none; }
     }
     #registration-success {
       transform: scale(0.75);

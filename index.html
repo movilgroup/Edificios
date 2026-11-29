@@ -400,9 +400,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      #loader { transition: none; }
-      #loader.is-running .logo-fill { animation-duration: .01s; }
-      #loader.is-running .logo-fill::after, .fade-in { animation: none; }
+      .fade-in { animation: none; }
     }
   </style>
 </head>
@@ -609,7 +607,6 @@
       const content = document.querySelector("main");
       const logo = loader.querySelector(".logo-base");
       const fill = loader.querySelector(".logo-fill");
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let finished = false;
       let started = false;
       let fallback;
@@ -650,7 +647,7 @@
             homeReady = true;
             window.dispatchEvent(new Event("home-ready"));
           }
-        }, reducedMotion ? 0 : 400);
+        }, 400);
       }
 
       function startLoader() {
