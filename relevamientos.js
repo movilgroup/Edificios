@@ -6,6 +6,7 @@
   const field = document.getElementById("survey-seller");
   if (!edificioAuth.hasRole("Supervisor")) {
     field.defaultValue = String(session.nombre || session.usuario || "").trim();
+    field.classList.toggle("has-selection", Boolean(field.value));
     return;
   }
 
@@ -15,6 +16,9 @@
   select.required = true;
   select.setAttribute("aria-describedby", "survey-sellers-status");
   field.replaceWith(select);
+  select.addEventListener("change", function () {
+    select.classList.toggle("has-selection", Boolean(select.value));
+  });
   const status = document.getElementById("survey-sellers-status");
   const retry = document.getElementById("survey-sellers-retry");
   const register = document.getElementById("register-survey");
@@ -28,6 +32,7 @@
     register.disabled = true;
     select.setAttribute("aria-busy", "true");
     select.replaceChildren(new Option("Cargando vendedores...", ""));
+    select.classList.remove("has-selection");
     status.textContent = "Cargando vendedores...";
     status.hidden = false;
     retry.hidden = true;
@@ -102,6 +107,9 @@
   }
 
   retry.addEventListener("click", loadSellers);
-  form.addEventListener("reset", function () { select.selectedIndex = 0; });
+  form.addEventListener("reset", function () {
+    select.selectedIndex = 0;
+    select.classList.remove("has-selection");
+  });
   loadSellers();
 })();

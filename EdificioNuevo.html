@@ -338,7 +338,8 @@
       padding: 0; border: 0; opacity: 0; pointer-events: none;
     }
 
-    select.has-selection {
+    select.has-selection,
+    #vendedor.has-selection {
       background: #d72d32;
       border-color: #d72d32;
       color: #fff;
@@ -771,7 +772,7 @@
           <input id="google-maps" name="googleMaps" type="hidden">
         <label for="coordenadas">Coordenadas</label>
         <input id="coordenadas" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="coordinates-hint">
-        <p id="coordinates-hint" class="hint">Pegá coordenadas de Google Maps o un Plus Code, por ejemplo: 6W6Q+XW4 Curuzú Cuatiá, Corrientes.</p>
+        <p id="coordinates-hint" class="hint">Pegá coordenadas de Google Maps o un Plus Code.</p>
 
         <label for="torres">Torres</label>
         <input id="torres" name="torres" type="number" min="0" step="1" value="0" required>

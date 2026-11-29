@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <script src="auth.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>Consultar relevamiento</title>
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
+  <style>
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body { display: flex; flex-direction: column; margin: 0; min-height: 100vh; min-height: 100dvh; padding: clamp(1rem, 5vw, 2rem); background: #111; color: #f5f5f5; font-family: Arial, sans-serif; }
+    main { display: flex; flex-direction: column; align-items: center; flex: 1; width: 100%; max-width: 42rem; margin: 0 auto; }
+    .logo { display: block; width: 132px; max-width: 100%; height: auto; margin-bottom: 27px; }
+    h1 { color: #ccc; font-size: calc(1.25rem - var(--desktop-font-reduction, 0px)); font-weight: 400; margin: 0 0 1rem; text-align: center; }
+    .description { color: #ccc; line-height: 1.5; margin: 0 0 1.5rem; text-align: center; }
+    #terrain-search-menu, form { width: 100%; }
+    form { display: grid; gap: 0.75rem; }
+    label { color: #ccc; }
+    input { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+    .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    button, .button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.25rem; padding: 0.65rem 0.75rem; border: 0; border-radius: 0.875rem; background: #d72d32; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+    button:hover, .button:hover { background: #e13a3f; }
+    .menu { background: #666; }
+    .menu:hover { background: #777; }
+    :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    #terrain-search-status { margin: 0.5rem 0; min-height: 1.5em; line-height: 1.5; color: #ccc; }
+    .site-footer { margin-top: auto; padding-top: 28px; width: 100%; text-align: center; color: #bbb; font-size: calc(13px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
+    @media (max-width: 600px) { .logo { width: min(32vw, 120px); margin-bottom: 24px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="Claro">
+    <h1>Consultar relevamiento</h1>
+    <p class="description">Buscá tus relevamientos de Terreno por nombre.</p>
+    <section id="terrain-search-menu" aria-label="Opciones de búsqueda">
+      <div class="actions">
+        <button id="terrain-search-by-name" type="button">Nombre</button>
+        <a class="button menu" href="index.html?modulo=terreno">Menu</a>
+      </div>
+    </section>
+    <form id="terrain-search-form" hidden>
+      <label for="terrain-search-name">Buscar por Nombre</label>
+      <input id="terrain-search-name" name="nombre" type="search" placeholder="Ingresá el nombre" required maxlength="200" autocomplete="off">
+      <div class="actions">
+        <button type="submit">Buscar</button>
+        <button id="terrain-search-back" class="menu" type="button">Menu</button>
+      </div>
+      <p id="terrain-search-status" role="status" aria-live="polite"></p>
+    </form>
+    <footer class="site-footer"><p>© MovilGroup 2026. Todos los derechos reservados.</p></footer>
+  </main>
+  <script>
+    (function () {
+      "use strict";
+      const menu = document.getElementById("terrain-search-menu");
+      const form = document.getElementById("terrain-search-form");
+      const name = document.getElementById("terrain-search-name");
+      const status = document.getElementById("terrain-search-status");
+      document.getElementById("terrain-search-by-name").addEventListener("click", function () {
+        menu.hidden = true;
+        form.hidden = false;
+        name.focus();
+      });
+      document.getElementById("terrain-search-back").addEventListener("click", function () {
+        form.hidden = true;
+        menu.hidden = false;
+        status.textContent = "";
+        document.getElementById("terrain-search-by-name").focus();
+      });
+      name.addEventListener("input", function () { name.setCustomValidity(""); status.textContent = ""; });
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!name.value.trim()) {
+          name.setCustomValidity("Ingresá un nombre para buscar.");
+          name.reportValidity();
+          return;
+        }
+        // La fuente de relevamientos de Terreno aún no está configurada en el proyecto.
+        status.textContent = "La consulta estará disponible cuando se conecte la planilla de relevamientos de Terreno.";
+      });
+    })();
+  </script>
+</body>
+</html>

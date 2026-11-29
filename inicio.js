@@ -2,13 +2,11 @@
   "use strict";
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.body.classList.contains("supervisor-home")) return;
-    const desktop = window.matchMedia("(min-width: 1024px)");
     const status = document.getElementById("home-buildings-chart-status");
     const retry = document.getElementById("home-buildings-chart-retry");
     const bars = document.getElementById("home-buildings-chart-bars");
     const axis = document.getElementById("home-buildings-chart-axis");
     const connectedStatus = document.getElementById("home-connected-status");
-    let loaded = false;
     let pending = false;
 
     function renderConnected(records) {
@@ -86,7 +84,7 @@
     }
 
     function load() {
-      if (pending || !desktop.matches) return;
+      if (pending) return;
       pending = true;
       document.getElementById("loader").setAttribute("aria-label", "Cargando gráficos...");
       window.edificioHomeLoader.setBusy(true);
@@ -137,7 +135,6 @@
           return;
         }
         cleanup();
-        loaded = true;
         render(data.results);
       }
       window.addEventListener("message", receive);
@@ -150,7 +147,6 @@
       catch (_) { fail("No se pudieron consultar los relevamientos. Intentá nuevamente."); }
     }
     retry.addEventListener("click", load);
-    desktop.addEventListener("change", function () { if (!loaded) load(); });
     load();
   });
 })();

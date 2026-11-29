@@ -297,6 +297,26 @@
       width: calc((100% - 0.75rem) / 2);
     }
 
+    @media (max-width: 1023px) {
+      #search-results .building-card .actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+
+      #search-results .building-card .actions > button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.65rem 0.25rem;
+        font-size: clamp(0.6875rem, 3vw, 0.875rem);
+      }
+
+      #search-results .building-card .actions > button:last-child {
+        grid-column: auto;
+        width: 100%;
+      }
+    }
+
     .building-card .edit-button { background: #d72d32; }
     .building-card .edit-button:hover { background: #e13a3f; }
     .building-card .follow-up-button { background: #218739; }

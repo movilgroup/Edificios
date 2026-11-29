@@ -146,7 +146,7 @@
     }
 
     function load() {
-      if (pending || !desktop.matches) return;
+      if (pending || (!desktop.matches && !(isDashboard && edificioAuth.hasRole("Supervisor")))) return;
       pending = true;
       if (isDashboard) window.edificioHomeLoader.setBusy(true);
       else if (window.pageLoader) window.pageLoader.showSearch("Cargando edificios...");
