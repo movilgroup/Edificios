@@ -143,9 +143,9 @@
       .home-terrain-status { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
     }
     @media (min-width: 0px) {
-      body.buildings-menu main { max-width: 1280px; }
-      body.buildings-menu main > nav { display: none; }
-      body.buildings-menu #buildings-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; margin-bottom: 30px; align-items: start; }
+      body.has-supervisor-sidebar.buildings-menu main { max-width: 1280px; }
+      body.has-supervisor-sidebar.buildings-menu main > nav { display: none; }
+      body.has-supervisor-sidebar.buildings-menu #buildings-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; margin-bottom: 30px; align-items: start; }
       .building-summary, .building-browser { min-width: 0; }
       .building-counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
       .building-counter { border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 20px; }
@@ -189,9 +189,9 @@
 
     @media (min-width: 0px) {
       body.desktop-page.has-supervisor-sidebar.terrain-menu { padding: 24px 0 0 252px; }
-      body.terrain-menu main { max-width: 1280px; padding: 24px 20px 36px; }
-      body.terrain-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 24px; }
-      body.terrain-menu #terrain-dashboard { display: grid; width: 100%; gap: 18px; margin-bottom: 24px; }
+      body.has-supervisor-sidebar.terrain-menu main { max-width: 1280px; padding: 24px 20px 36px; }
+      body.has-supervisor-sidebar.terrain-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 24px; }
+      body.has-supervisor-sidebar.terrain-menu #terrain-dashboard { display: grid; width: 100%; gap: 18px; margin-bottom: 24px; }
       .terrain-date-filter { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 12px; }
       .terrain-date-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-left: auto; }
       .terrain-date-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
@@ -217,7 +217,7 @@
       #terrain-sellers-table tbody tr:last-child td { border-bottom: 0; }
       #terrain-sellers-table tbody tr:nth-child(even) { background: #242424; }
       #terrain-sellers-table .terrain-table-empty { text-align: center; color: #bbb; }
-      body.terrain-menu main > nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      body.has-supervisor-sidebar.terrain-menu main > nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
       body.terrain-menu main > nav > a[data-menu="terreno"] { min-height: 52px; padding: 12px; font: inherit; border-radius: 14px; }
       body.terrain-menu main > nav > a[href="Relevamientos.html"] { background: #218739; }
       body.terrain-menu main > nav > a[href="Relevamientos.html"]:hover { background: #279c43; }
@@ -358,7 +358,7 @@
       body.has-supervisor-sidebar .terrain-date-filter,
       body.has-supervisor-sidebar .terrain-date-controls { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin-left: 0; gap: 8px; }
       body.has-supervisor-sidebar .building-shortcuts { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
-      body.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
+      body.has-supervisor-sidebar.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
       body.has-supervisor-sidebar .terrain-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
       body.has-supervisor-sidebar .terrain-chart { padding: 16px 12px; }
       body.has-supervisor-sidebar .terrain-chart h2 { font-size: 17px; line-height: 1.4; }

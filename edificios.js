@@ -3,6 +3,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     const isDashboard = document.body.classList.contains("buildings-menu");
     if ((!isDashboard && !document.getElementById("dashboard-building-search")) || !edificioAuth.hasRole("Edificios")) return;
+    if (isDashboard && !edificioAuth.hasRole("Supervisor")) return;
     const desktop = window.matchMedia("(min-width: 1024px)");
     const status = document.getElementById("dashboard-building-status");
     const search = document.getElementById("dashboard-building-search");
