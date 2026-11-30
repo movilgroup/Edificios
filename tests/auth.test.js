@@ -82,7 +82,7 @@ function runAuthTests(source, existingDateColumns) {
   rows[3][0] = "Terreno";
   const adminPost = parameters => post(Object.assign({ sessionToken: admin }, parameters));
   const terrainSellers = adminPost({ action: "obtenerVendedores", rolVendedor: "Terreno" });
-  assert(terrainSellers.success && terrainSellers.record.rolVendedor === "Terreno" &&
+  assert(terrainSellers.success && terrainSellers.record.rolVendedor === "Externos" &&
     terrainSellers.results.join(",") === "Terreno", "Survey seller list includes only Terreno users");
   const buildingSellers = adminPost({ action: "obtenerVendedores", rolVendedor: "Edificios" });
   assert(buildingSellers.success && buildingSellers.record.rolVendedor === "Edificios" &&
@@ -91,6 +91,9 @@ function runAuthTests(source, existingDateColumns) {
   rows[3][4] = " terrero ";
   assert(api.readSellers("Terreno").join(",") === "Terreno", "Terreno filter normalizes legacy role spelling");
   rows[3][4] = "Terreno";
+  assert(login("terreno", "terrain-test").record.rol === "Externos", "Legacy Terreno users log in with the Externos role");
+  const externalSellers = adminPost({ action: "obtenerVendedores", rolVendedor: "Externos" });
+  assert(externalSellers.success && externalSellers.record.rolVendedor === "Externos" && externalSellers.results.join(",") === "Terreno", "Externos filter includes legacy users");
   assert(!adminPost({ action: "obtenerVendedores", rolVendedor: "invalid" }).success, "Invalid role filter does not expose unfiltered sellers");
   const responseHtml = api.doPost({ parameter: { action: "listarUsuarios" } }).html;
   const responseScript = responseHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -158,7 +161,7 @@ function runAuthTests(source, existingDateColumns) {
   assert(adminPost({ action: "actualizarUsuario", usuario: "edificio", rol: "Terreno", rolAnterior: "Edificios" }).success, "Role update saved");
   assert(api.getAuthSession(building) === null && rows[2][5] === "=KEEP()", "Role change revokes old session and preserves other cells");
   const changedSession = login("edificio", "old-test").record;
-  assert(changedSession.rol === "Terreno", "Next login gets updated role");
+  assert(changedSession.rol === "Externos", "Next login gets updated role");
   assert(adminPost({ action: "actualizarUsuario", usuario: "edificio", rol: "Terreno", clave: "00099" }).success, "New password saved");
   assert(api.getAuthSession(changedSession.token) === null, "Password change revokes existing sessions");
   assert(!login("edificio", "old-test").success && login("edificio", "00099").success, "Old password rejected and replacement accepted");

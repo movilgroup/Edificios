@@ -4,6 +4,9 @@
   const createForm = document.getElementById("create-user-form");
   const usernameInput = createForm.elements.usuario;
   const usernameError = document.getElementById("new-usuario-error");
+  function roleLabel(value) {
+    return /^(terreno|terrero)$/i.test(String(value || "").trim()) ? "Externos" : value;
+  }
   function formatPersonName(value) {
     return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("es").replace(/(^|[\s,'’-])(\p{L})/gu, function (_, separator, letter) {
       return separator + letter.toLocaleUpperCase("es");
@@ -145,7 +148,7 @@
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
     const matches = users.filter(function (user) {
-      return [user.usuario, user.vendedor, user.rol].join(" ").toLowerCase().includes(query);
+      return [user.usuario, user.vendedor, roleLabel(user.rol)].join(" ").toLowerCase().includes(query);
     });
     matches.forEach(function (user) {
       const item = document.createElement("li");
@@ -157,7 +160,7 @@
       created.className = "user-created";
       created.textContent = "Fecha de alta: " + formatUserDate(user.fechaAlta);
       const role = document.createElement("p");
-      role.textContent = "Rol: " + (user.rol || "Sin asignar");
+      role.textContent = "Rol: " + (roleLabel(user.rol) || "Sin asignar");
       description.append(name, created, role);
       if (showInactive) {
         const removed = document.createElement("p");
@@ -183,7 +186,7 @@
       edit.addEventListener("click", function () {
         editForm.reset();
         editForm.elements.usuario.value = user.usuario;
-        editForm.elements.rol.value = user.rol;
+        editForm.elements.rol.value = roleLabel(user.rol);
         editForm.dataset.previousRole = user.rol;
         updateRoleColors();
         editor.showModal();

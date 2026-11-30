@@ -34,11 +34,11 @@
   <main>
     <img class="logo" src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="Claro">
     <h1>Consultar relevamiento</h1>
-    <p class="description">Buscá tus relevamientos de Terreno por nombre.</p>
+    <p class="description">Buscá tus relevamientos de Externos por nombre.</p>
     <section id="terrain-search-menu" aria-label="Opciones de búsqueda">
       <div class="actions">
         <button id="terrain-search-by-name" type="button">Nombre</button>
-        <a class="button menu" href="index.html?modulo=terreno">Menu</a>
+        <a class="button menu" href="index.html?modulo=externos">Menu</a>
       </div>
     </section>
     <form id="terrain-search-form" hidden>
@@ -78,8 +78,8 @@
           name.reportValidity();
           return;
         }
-        // La fuente de relevamientos de Terreno aún no está configurada en el proyecto.
-        status.textContent = "La consulta estará disponible cuando se conecte la planilla de relevamientos de Terreno.";
+        // La fuente de relevamientos de Externos aún no está configurada en el proyecto.
+        status.textContent = "La consulta estará disponible cuando se conecte la planilla de relevamientos de Externos.";
       });
     })();
   </script>

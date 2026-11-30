@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script src="auth.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Acciones Comerciales</title>
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
+  <link rel="stylesheet" href="terreno-formularios.css">
+</head>
+<body>
+  <div id="loader" role="status" aria-label="Cargando pantalla" hidden>
+    <div class="logo-loader" aria-hidden="true">
+      <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo-base" alt="">
+      <div class="logo-fill">
+        <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="">
+      </div>
+    </div>
+  </div>
+  <main>
+    <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo" alt="Claro">
+    <h1>Acciones Comerciales</h1>
+    <form id="survey-form" method="post" target="survey-response" data-kind="commercial">
+      <input type="hidden" name="action" value="registrarAccionComercial">
+      <div class="survey-field">
+        <label for="survey-seller">Vendedor</label>
+        <input id="survey-seller" name="vendedor" type="text" readonly required>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-supervisor">Supervisor <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="commercial-supervisor" name="supervisor" required>
+          <option value="">Seleccionar supervisor</option>
+          <option value="Rojas">Rojas</option>
+          <option value="Carlos">Carlos</option>
+          <option value="Yadira">Yadira</option>
+        </select>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-customer">Nombre y Apellido <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="commercial-customer" name="nombreApellido" type="text" autocomplete="name" required>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-home">¿Vive en? <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="commercial-home" name="tipoVivienda" required>
+          <option value="">Seleccionar vivienda</option>
+          <option value="Casa">Casa</option>
+          <option value="Edificio">Edificio</option>
+        </select>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-address">Domicilio <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="commercial-address" name="domicilio" type="text" autocomplete="street-address" required>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-contact">Contacto <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="commercial-contact" name="contacto" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981123456 o +595981123456." required>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-company">Empresa actual <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="commercial-company" name="empresaActual" required>
+          <option value="">Seleccionar empresa</option>
+          <option value="TIGO">TIGO</option>
+          <option value="PERSONAL">PERSONAL</option>
+          <option value="CLARO">CLARO</option>
+          <option value="NEO">NEO</option>
+          <option value="COPACO">COPACO</option>
+          <option value="Otros">Otros</option>
+        </select>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-remembers-plan">¿Recuerda el plan?</label>
+        <select id="commercial-remembers-plan" name="recuerdaPlan" required>
+          <option value="Si">Sí</option>
+          <option value="No" selected>No</option>
+        </select>
+        <div id="commercial-plan-details" class="survey-field" hidden>
+          <label for="commercial-plan">Plan actual <span class="survey-required" aria-hidden="true">*</span></label>
+          <input id="commercial-plan" name="planActual" type="text" placeholder="Indicá el nombre o los detalles del plan" disabled>
+        </div>
+      </div>
+      <div class="survey-field">
+        <label for="commercial-observations">Observaciones (datos extras que quieras agregar)</label>
+        <textarea id="commercial-observations" name="observaciones" rows="4"></textarea>
+      </div>
+      <p id="survey-status" role="status" aria-live="polite" hidden></p>
+      <button id="register-survey" class="button" type="submit">Registrar Acción Comercial</button>
+      <div class="secondary-actions">
+        <a id="menu-button" class="button" href="index.html?modulo=externos">Menu</a>
+        <button id="clear-form" class="button" type="reset">Borrar Formulario</button>
+      </div>
+    </form>
+    <iframe name="survey-response" title="Respuesta de la acción comercial" hidden></iframe>
+    <dialog id="registration-success" aria-labelledby="registration-success-title">
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
+      <h2 id="registration-success-title">Registro exitoso</h2>
+    </dialog>
+  <footer class="site-footer">
+    <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
+  </footer>
+  </main>
+  <script src="terreno-formularios-loader.js"></script>
+  <script src="relevamientos.js"></script>
+</body>
+</html>

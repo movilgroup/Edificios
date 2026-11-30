@@ -12,9 +12,11 @@ function runBuildingDashboardTests(source) {
   let headers;
   let records = [];
   let failRead = false;
+  let reads = [];
   const sheet = {
     getLastRow: () => records.length + 1,
     getRange(row, column, count, width) {
+      reads.push({ row, column, count, width });
       if (failRead) throw new Error("Synthetic read failure");
       return {
         getDisplayValues: () => records.slice(row - 2, row - 2 + count).map(record => record.slice(column - 1, column - 1 + width).map(value => value instanceof Date ? isoLocal(value) : String(value || ""))),
@@ -74,6 +76,19 @@ function runBuildingDashboardTests(source) {
   assert(request({ sessionToken: "" }).type === "auth-required", "Dashboard requires authentication");
   assert(request({ action: "buscarEdificios", criterio: "nombre", busqueda: "Edificio B" }).results.length === 1, "Existing name search remains filtered");
   assert(!request({ action: "buscarEdificios", criterio: "nombre", busqueda: "" }).success, "Existing search still requires a query");
+  records[1][headers.indexOf("ADMINISTRADOR")] = "Contacto de prueba";
+  records[1][headers.indexOf("TELEFONO")] = "000000";
+  records[1][headers.indexOf("NOTA DE AUTORIZACIÓN")] = "Si";
+  reads = [];
+  const byId = request({ action: "buscarEdificios", criterio: "id", busqueda: "b" });
+  assert(byId.success && byId.type === "consulta-search" && byId.results.length === 1 && byId.results[0].id === "b", "Follow-up loads only the requested building by ID");
+  assert(byId.results[0].contactos[0].nombre === "Contacto de prueba" && byId.results[0].contactos[0].telefono === "000000", "ID lookup preserves saved contacts");
+  assert(byId.results[0].notaAutorizacion === "Si", "ID lookup preserves follow-up stages");
+  assert(reads.filter(read => read.width === headers.length).every(read => read.row === 3 && read.count === 1), "ID lookup reads full details only for the matching row");
+  assert(reads.length === 2, "ID lookup reads only the ID column and the selected row");
+  assert(request({ action: "buscarEdificios", criterio: "id", busqueda: "missing" }).results.length === 0, "Unknown ID returns no other buildings");
+  assert(!request({ action: "buscarEdificios", criterio: "id", busqueda: "" }).success, "ID lookup requires an ID");
+  assert(request({ action: "buscarEdificios", criterio: "id", busqueda: "b", sessionToken: "terreno" }).type === "auth-forbidden", "ID lookup preserves role checks");
   records = [];
   const empty = request({});
   assert(empty.success && empty.results.length === 0 && empty.record.total === 0 && empty.record.visitasHoy === 0, "Empty sheet returns zero counters");

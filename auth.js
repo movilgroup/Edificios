@@ -11,13 +11,14 @@
   `;
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
-  const endpoint = "https://script.google.com/macros/s/AKfycbx84MU5EuxZyf9pbfnEU8u361aNo-0pY7wAHCK_ePxBhsKCbpDl4fhCPgrMwP8zmYnjfA/exec";
+  const endpoint = "https://script.google.com/macros/s/AKfycbz7ll62jZZ65X6AyF3lodnZ-POem9Vau0FIR1xJizdKLq1nHMz5FLaEO0SyPn_HZfca3Q/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
+    comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",
     buscar: "<circle cx='10.5' cy='10.5' r='6.5'/><path d='m15.5 15.5 5 5'/>",
     nuevo: "<path d='M11 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-5'/><path d='M17 2v10M12 7h10' stroke-width='3' />",
     edificios: "<rect x='4' y='3' width='16' height='18' rx='2'/><path d='M9 21v-4h6v4M8 7h1m6 0h1M8 11h1m6 0h1'/>",
-    terreno: "<path d='m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8'/>",
+    externos: "<path d='m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8'/>",
     usuarios: "<circle cx='12' cy='7' r='4'/><path d='M5 21v-2a7 7 0 0 1 14 0v2'/>"
   };
 
@@ -53,14 +54,14 @@
     if (!current) return false;
     const normalize = function (value) {
       const name = value.trim().toLowerCase();
-      return name === "terrero" ? "terreno" : name;
+      return ["terrero", "terreno"].includes(name) ? "externos" : name;
     };
     const assignedRole = normalize(current.rol);
     const requiredRole = normalize(role);
     const permissions = {
       edificios: ["edificios"],
-      terreno: ["terreno"],
-      supervisor: ["supervisor", "edificios", "terreno"]
+      externos: ["externos"],
+      supervisor: ["supervisor", "edificios", "externos"]
     };
     return Array.isArray(permissions[assignedRole]) && permissions[assignedRole].includes(requiredRole);
   }
@@ -76,7 +77,7 @@
       document.documentElement.style.visibility = "hidden";
       window.location.replace("index.html");
     }
-    if ((/(?:^|\/)(Terrero|Terreno|Relevamientos|ConsultaTerreno)\.html$/i.test(window.location.pathname) && !hasRole("Terreno")) ||
+    if ((/(?:^|\/)(Terrero|Terreno|Externos|Relevamientos|ConsultaTerreno|AccionesComerciales)\.html$/i.test(window.location.pathname) && !hasRole("Externos")) ||
         (/(?:^|\/)(Dashboard|Usuarios)\.html$/i.test(window.location.pathname) && !hasRole("Supervisor"))) {
       document.documentElement.style.visibility = "hidden";
       window.location.replace("index.html");
@@ -155,7 +156,8 @@
     const pageName = window.location.pathname.split("/").pop().toLowerCase();
     const titleIcon = pageName === "usuarios.html" ? "usuarios"
       : ["consulta.html", "edificionuevo.html"].includes(pageName) ? "edificios"
-      : ["relevamientos.html", "consultaterreno.html"].includes(pageName) ? "terreno" : "";
+      : pageName === "accionescomerciales.html" ? "comercial"
+      : ["relevamientos.html", "consultaterreno.html"].includes(pageName) ? "externos" : "";
     if (!isLogin && current) window.edificioAuth.addTitleIcon(titleIcon);
     if (!isLogin && current) {
       document.body.classList.add("desktop-page");
@@ -233,15 +235,16 @@
       const nav = document.createElement("nav");
       nav.setAttribute("aria-label", "Menú de Supervisor");
       const page = window.location.pathname.split("/").pop().toLowerCase();
-      const module = new URLSearchParams(window.location.search).get("modulo");
+      const requestedModule = new URLSearchParams(window.location.search).get("modulo");
+      const module = ["terreno", "terrero"].includes(requestedModule) ? "externos" : requestedModule;
       const active = page === "usuarios.html" ? "usuarios"
         : ["consulta.html", "edificionuevo.html"].includes(page) ? "edificios"
-        : ["relevamientos.html", "consultaterreno.html"].includes(page) ? "terreno"
-        : ["edificios", "terreno"].includes(module) ? module : "inicio";
+        : ["relevamientos.html", "consultaterreno.html", "accionescomerciales.html"].includes(page) ? "externos"
+        : ["edificios", "externos"].includes(module) ? module : "inicio";
       [
         ["inicio", "Inicio", "index.html"],
         ["edificios", "Edificios", "index.html?modulo=edificios"],
-        ["terreno", "Terreno", "index.html?modulo=terreno"],
+        ["externos", "Externos", "index.html?modulo=externos"],
         ["usuarios", "Administrar usuarios", "Usuarios.html"]
       ].forEach(function (item) {
         const link = document.createElement("a");

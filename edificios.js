@@ -1,7 +1,8 @@
 (function () {
   "use strict";
   document.addEventListener("DOMContentLoaded", function () {
-    const isDashboard = document.body.classList.contains("buildings-menu");
+    const isDashboard = document.body.classList.contains("buildings-menu") ||
+      document.body.classList.contains("supervisor-home");
     if ((!isDashboard && !document.getElementById("dashboard-building-search")) || !edificioAuth.hasRole("Edificios")) return;
     if (isDashboard && !edificioAuth.hasRole("Supervisor")) return;
     const desktop = window.matchMedia("(min-width: 1024px)");
@@ -16,6 +17,19 @@
     let buildings = [];
     let pending = false;
     let loaded = false;
+    let loadState = { pending: false, results: null, error: "" };
+
+    function publishState(state) {
+      loadState = state;
+      window.dispatchEvent(new CustomEvent("building-records-updated", { detail: state }));
+    }
+
+    // The home charts and the building panel share this page's request.
+    window.edificioBuildings = {
+      reload: load,
+      loadIfNeeded: function () { if (!loaded) load(); },
+      getState: function () { return loadState; }
+    };
 
     function sellerBuildings() {
       return buildings.filter(function (building) {
@@ -148,7 +162,10 @@
 
     function load() {
       if (pending || (!desktop.matches && !(isDashboard && edificioAuth.hasRole("Supervisor")))) return;
+      const searchMenu = document.getElementById("building-search-menu");
+      if (!isDashboard && searchMenu && searchMenu.hidden) return;
       pending = true;
+      publishState({ pending: true, results: null, error: "" });
       if (isDashboard) window.edificioHomeLoader.setBusy(true);
       else if (window.pageLoader) window.pageLoader.showSearch("Cargando edificios...");
       retry.hidden = true;
@@ -190,6 +207,7 @@
         status.dataset.error = "true";
         status.textContent = message;
         retry.hidden = false;
+        publishState({ pending: false, results: null, error: message });
       }
       function receive(event) {
         if (!edificioAuth.fromFrame(event, frame) || !event.data) return;
@@ -218,6 +236,7 @@
         }
         if (search) search.disabled = false;
         render();
+        publishState({ pending: false, results: buildings, error: "" });
       }
       window.addEventListener("message", receive);
       timeout = window.setTimeout(function () { fail("No se pudieron cargar los edificios. Intentá nuevamente."); }, 45000);

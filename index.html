@@ -218,7 +218,8 @@
       #terrain-sellers-table tbody tr:nth-child(even) { background: #242424; }
       #terrain-sellers-table .terrain-table-empty { text-align: center; color: #bbb; }
       body.has-supervisor-sidebar.terrain-menu main > nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-      body.terrain-menu main > nav > a[data-menu="terreno"] { min-height: 52px; padding: 12px; font: inherit; border-radius: 14px; }
+      body.has-supervisor-sidebar.terrain-menu #terrain-commercial-actions { grid-column: 2; }
+      body.terrain-menu main > nav > a[data-menu="externos"] { min-height: 52px; padding: 12px; font: inherit; border-radius: 14px; }
       body.terrain-menu main > nav > a[href="Relevamientos.html"] { background: #218739; }
       body.terrain-menu main > nav > a[href="Relevamientos.html"]:hover { background: #279c43; }
       body.has-supervisor-sidebar.terrain-menu #back-to-supervisor { display: none; }
@@ -489,7 +490,7 @@
     </div>
     </section>
     <section id="home-terrain-overview" class="home-group" aria-labelledby="home-terrain-title">
-      <h2 id="home-terrain-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Terrero</h2>
+      <h2 id="home-terrain-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Externos</h2>
       <div class="home-chart-grid">
         <section class="home-chart-card" aria-labelledby="home-terrain-bars-title">
           <h3 id="home-terrain-bars-title">Cantidad de relevamientos por vendedor</h3>
@@ -555,7 +556,7 @@
       <div class="building-shortcuts"><a href="Consulta.html" data-menu-icon="buscar">Consulta / Visita</a><a href="EdificioNuevo.html" data-menu-icon="nuevo">Edificio Nuevo</a></div>
     </div>
 
-    <section id="terrain-dashboard" aria-label="Resumen de Terreno">
+    <section id="terrain-dashboard" aria-label="Resumen de Externos">
       <div class="terrain-date-filter">
         <label for="terrain-seller">Vendedor</label>
         <select id="terrain-seller" disabled>
@@ -590,12 +591,13 @@
 
     <nav aria-label="Navegación principal">
       <a href="index.html?modulo=edificios" data-menu="supervisor" data-required-role="Supervisor" hidden>Edificios</a>
-      <a href="index.html?modulo=terreno" data-menu="supervisor" data-required-role="Supervisor" hidden>Terreno</a>
+      <a href="index.html?modulo=externos" data-menu="supervisor" data-required-role="Supervisor" hidden>Externos</a>
       <a href="Usuarios.html" data-menu="supervisor" data-required-role="Supervisor" hidden>Administrar usuarios</a>
       <a href="Consulta.html" data-menu="edificios" data-required-role="Edificios" data-menu-icon="buscar" hidden>Consulta / Visita</a>
       <a href="EdificioNuevo.html" data-menu="edificios" data-required-role="Edificios" data-menu-icon="nuevo" hidden>Edificio Nuevo</a>
-      <a href="ConsultaTerreno.html" data-menu="terreno" data-required-role="Terreno" data-menu-icon="buscar" hidden>Consulta</a>
-      <a href="Relevamientos.html" data-menu="terreno" data-required-role="Terreno" data-menu-icon="nuevo" hidden>Relevamiento</a>
+      <a href="ConsultaTerreno.html" data-menu="externos" data-required-role="Externos" data-menu-icon="buscar" hidden>Consulta</a>
+      <a href="Relevamientos.html" data-menu="externos" data-required-role="Externos" data-menu-icon="nuevo" hidden>Relevamiento</a>
+      <a id="terrain-commercial-actions" href="AccionesComerciales.html" data-menu="externos" data-required-role="Externos" data-menu-icon="comercial" hidden>Acciones Comerciales</a>
     </nav>
     <a id="back-to-supervisor" href="index.html" hidden>Menu</a>
     <p id="no-role-options" role="status" hidden style="color:#bbb;text-align:center;line-height:1.5">Tu rol no tiene opciones habilitadas por el momento.</p>
@@ -627,21 +629,22 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const supervisor = edificioAuth.hasRole("Supervisor");
-      const requested = new URLSearchParams(window.location.search).get("modulo");
-      const menu = supervisor && ["edificios", "terreno"].includes(requested)
+      const requestedModule = new URLSearchParams(window.location.search).get("modulo");
+      const requested = ["terreno", "terrero"].includes(requestedModule) ? "externos" : requestedModule;
+      const menu = supervisor && ["edificios", "externos"].includes(requested)
         ? requested : supervisor ? "supervisor"
         : edificioAuth.hasRole("Edificios") ? "edificios"
-        : edificioAuth.hasRole("Terreno") ? "terreno" : "";
+        : edificioAuth.hasRole("Externos") ? "externos" : "";
       const options = document.querySelectorAll("[data-menu]");
       document.body.classList.toggle("buildings-menu", menu === "edificios");
-      document.body.classList.toggle("terrain-menu", menu === "terreno");
+      document.body.classList.toggle("terrain-menu", menu === "externos");
       document.body.classList.toggle("supervisor-home", menu === "supervisor");
       options.forEach(function (option) {
         option.hidden = option.dataset.menu !== menu || !edificioAuth.hasRole(option.dataset.requiredRole);
       });
       document.getElementById("menu-title").textContent =
-        menu === "edificios" ? "Edificios" : menu === "terreno" ? "Terreno" : "Seleccionar opción";
-      document.title = menu === "edificios" ? "Edificios" : menu === "terreno" ? "Terreno" : "Inicio";
+        menu === "edificios" ? "Edificios" : menu === "externos" ? "Externos" : "Seleccionar opción";
+      document.title = menu === "edificios" ? "Edificios" : menu === "externos" ? "Externos" : "Inicio";
       if (menu === "supervisor") document.getElementById("menu-title").textContent = "Dashboard";
       edificioAuth.addTitleIcon(menu);
       document.getElementById("back-to-supervisor").hidden = !supervisor || menu === "supervisor";

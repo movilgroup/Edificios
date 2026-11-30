@@ -769,7 +769,7 @@
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   <script>
-    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx84MU5EuxZyf9pbfnEU8u361aNo-0pY7wAHCK_ePxBhsKCbpDl4fhCPgrMwP8zmYnjfA/exec";
+    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7ll62jZZ65X6AyF3lodnZ-POem9Vau0FIR1xJizdKLq1nHMz5FLaEO0SyPn_HZfca3Q/exec";
     const buildingSearchMenu = document.getElementById("building-search-menu");
     const searchForm = document.getElementById("building-search-form");
     const searchFrame = document.querySelector('iframe[name="search-response"]');
@@ -850,6 +850,7 @@
 
     function returnToBuildingMenu() {
       buildingSearchMenu.hidden = false;
+      if (window.edificioBuildings) window.edificioBuildings.loadIfNeeded();
       searchForm.hidden = true;
       searchQuery.value = "";
       searchStatus.textContent = "";
@@ -1302,7 +1303,7 @@
 
     window.addEventListener("message", function (event) {
       if (directFollowUp && isResponseFromFrame(event, searchFrame) &&
-          event.data && event.data.type === "edificio-list") {
+          event.data && event.data.type === "consulta-search") {
         directFollowUp = false;
         window.clearTimeout(searchResponseTimeout);
         setSearchPending(false);
@@ -1312,6 +1313,7 @@
           searchStatus.textContent = event.data.success ? "No se encontró el edificio."
             : event.data.message || "No se pudo cargar el edificio.";
           buildingSearchMenu.hidden = false;
+          if (window.edificioBuildings) window.edificioBuildings.loadIfNeeded();
           return;
         }
         renderSearchResults([building]);
@@ -1454,12 +1456,15 @@
       searchStatus.textContent = "Cargando edificio...";
       searchForm.action = GOOGLE_APPS_SCRIPT_URL;
       const action = searchForm.querySelector('input[name="action"]');
-      action.value = "listarEdificios";
+      action.value = "buscarEdificios";
+      searchCriterion.value = "id";
+      searchValue.value = directBuildingId;
       setSearchPending(true);
       searchResponseTimeout = window.setTimeout(function () {
         directFollowUp = false;
         setSearchPending(false);
         buildingSearchMenu.hidden = false;
+        if (window.edificioBuildings) window.edificioBuildings.loadIfNeeded();
         searchStatus.textContent = "No llegó respuesta al cargar el edificio. Intentá nuevamente.";
       }, 20000);
       if (edificioAuth.authorizeForm(searchForm)) searchForm.submit();

@@ -1,115 +1,128 @@
 (function () {
   "use strict";
   const session = edificioAuth.session();
-  if (!session || !edificioAuth.hasRole("Terreno")) return;
+  if (!session || !edificioAuth.hasRole("Externos")) return;
   const form = document.getElementById("survey-form");
-  const field = document.getElementById("survey-seller");
-  if (!edificioAuth.hasRole("Supervisor")) {
-    field.defaultValue = String(session.nombre || session.usuario || "").trim();
-    field.classList.toggle("has-selection", Boolean(field.value));
-    return;
+  const isCommercial = form.dataset.kind === "commercial";
+  const responseType = isCommercial ? "commercial-submit" : "survey-submit";
+  const recordLabel = isCommercial ? "la acción comercial" : "el relevamiento";
+  const savingLabel = isCommercial ? "Guardando acción comercial..." : "Guardando relevamiento...";
+  const seller = document.getElementById("survey-seller");
+  const status = document.getElementById("survey-status");
+  const register = document.getElementById("register-survey");
+  const clear = document.getElementById("clear-form");
+  const frame = document.querySelector('iframe[name="survey-response"]');
+  const successDialog = document.getElementById("registration-success");
+  let pending = false;
+  let timeout;
+  const serviceOptions = Array.from(form.querySelectorAll("[data-service]"));
+  const serviceInput = document.getElementById("survey-service");
+  function syncServices() {
+    if (!serviceOptions.length) return;
+    const selected = serviceOptions.filter(function (option) { return option.checked; });
+    serviceInput.value = selected.map(function (option) { return option.value; }).join("\n");
+    serviceOptions[0].setCustomValidity(selected.length ? "" : "Seleccioná al menos un tipo de servicio.");
+  }
+  serviceOptions.forEach(function (option) { option.addEventListener("change", syncServices); });
+  syncServices();
+  const paymentStatus = isCommercial ? null : document.getElementById("survey-payment-status");
+  const paymentInput = isCommercial ? null : document.getElementById("survey-monthly-payment");
+  const paymentDetails = isCommercial ? null : document.getElementById("survey-payment-details");
+  function syncPayment() {
+    if (!paymentStatus) return;
+    const knowsPlan = paymentStatus.value === "Sabe plan";
+    paymentDetails.hidden = !knowsPlan;
+    paymentInput.disabled = !knowsPlan;
+    paymentInput.required = knowsPlan;
+    if (!knowsPlan) paymentInput.value = "";
+  }
+  if (paymentStatus) paymentStatus.addEventListener("change", syncPayment);
+  syncPayment();
+  const planStatus = isCommercial ? document.getElementById("commercial-remembers-plan") : null;
+  const planInput = isCommercial ? document.getElementById("commercial-plan") : null;
+  const planDetails = isCommercial ? document.getElementById("commercial-plan-details") : null;
+  function syncPlan() {
+    if (!planStatus) return;
+    const remembersPlan = planStatus.value === "Si";
+    planDetails.hidden = !remembersPlan;
+    planInput.disabled = !remembersPlan;
+    planInput.required = remembersPlan;
+    if (!remembersPlan) planInput.value = "";
+  }
+  if (planStatus) planStatus.addEventListener("change", syncPlan);
+  syncPlan();
+
+  // This is also the reset value; the signed-in seller cannot be changed here.
+  seller.defaultValue = String(session.nombre || session.usuario || "").trim();
+  seller.value = seller.defaultValue;
+  seller.classList.toggle("has-selection", Boolean(seller.value));
+
+  function finish() {
+    window.clearTimeout(timeout);
+    pending = false;
+    register.disabled = false;
+    clear.disabled = false;
+    form.removeAttribute("aria-busy");
+    window.surveyPageLoader.setBusy(false);
   }
 
-  const select = document.createElement("select");
-  select.id = field.id;
-  select.name = field.name;
-  select.required = true;
-  select.setAttribute("aria-describedby", "survey-sellers-status");
-  field.replaceWith(select);
-  select.addEventListener("change", function () {
-    select.classList.toggle("has-selection", Boolean(select.value));
-  });
-  const status = document.getElementById("survey-sellers-status");
-  const retry = document.getElementById("survey-sellers-retry");
-  const register = document.getElementById("register-survey");
-  let pending = false;
-
-  function loadSellers() {
-    if (pending) return;
-    pending = true;
-    window.surveyPageLoader.setBusy(true);
-    select.disabled = true;
-    register.disabled = true;
-    select.setAttribute("aria-busy", "true");
-    select.replaceChildren(new Option("Cargando vendedores...", ""));
-    select.classList.remove("has-selection");
-    status.textContent = "Cargando vendedores...";
-    status.hidden = false;
-    retry.hidden = true;
-    const frame = document.createElement("iframe");
-    frame.name = "survey-sellers-" + Date.now();
-    frame.title = "Lista de vendedores";
-    frame.hidden = true;
-    const request = document.createElement("form");
-    request.action = edificioAuth.endpoint;
-    request.target = frame.name;
-    request.hidden = true;
-    const action = document.createElement("input");
-    action.name = "action";
-    action.value = "obtenerVendedores";
-    const role = document.createElement("input");
-    role.name = "rolVendedor";
-    role.value = "Terreno";
-    request.append(action, role);
-    document.body.append(frame, request);
-    let timeout;
-
-    function cleanup() {
-      window.clearTimeout(timeout);
-      window.removeEventListener("message", receive);
-      frame.remove();
-      request.remove();
-      pending = false;
-      select.setAttribute("aria-busy", "false");
-      window.surveyPageLoader.setBusy(false);
-    }
-
-    function fail(message) {
-      cleanup();
-      select.replaceChildren(new Option("Vendedores no disponibles", ""));
-      status.textContent = message;
-      retry.hidden = false;
-    }
-
-    function receive(event) {
-      if (!edificioAuth.fromFrame(event, frame) || !event.data) return;
-      const data = event.data;
-      const sellers = Array.isArray(data.results) ? Array.from(new Set(data.results
-        .filter(function (seller) { return typeof seller === "string" && seller.trim(); })
-        .map(function (seller) { return seller.trim(); }))) : [];
-      if (data.type !== "edificio-sellers" || !data.success || !sellers.length) {
-        fail(data.message || "No se pudieron cargar los vendedores. Intentá nuevamente.");
-        return;
-      }
-      if (!data.record || data.record.rolVendedor !== "Terreno") {
-        fail("No se pudo validar el rol de los vendedores. Intentá nuevamente.");
-        return;
-      }
-      cleanup();
-      select.replaceChildren(new Option("Seleccionar vendedor", ""));
-      sellers.forEach(function (seller) { select.appendChild(new Option(seller, seller)); });
-      select.disabled = false;
-      register.disabled = false;
-      status.hidden = true;
-      status.textContent = "";
-    }
-
-    window.addEventListener("message", receive);
-    timeout = window.setTimeout(function () {
-      fail("No llegó respuesta al cargar los vendedores. Intentá nuevamente.");
-    }, 20000);
-    if (!edificioAuth.authorizeForm(request)) {
-      fail("Ingresá nuevamente para cargar los vendedores.");
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    syncServices();
+    syncPayment();
+    syncPlan();
+    if (pending || !form.reportValidity()) return;
+    if (!seller.value) {
+      status.hidden = false;
+      status.textContent = "No se pudo identificar al vendedor. Ingresá nuevamente.";
       return;
     }
-    try { request.submit(); }
-    catch (_) { fail("No se pudieron cargar los vendedores. Intentá nuevamente."); }
-  }
-
-  retry.addEventListener("click", loadSellers);
-  form.addEventListener("reset", function () {
-    select.selectedIndex = 0;
-    select.classList.remove("has-selection");
+    if (!edificioAuth.authorizeForm(form)) return;
+    form.action = edificioAuth.endpoint;
+    pending = true;
+    register.disabled = true;
+    clear.disabled = true;
+    form.setAttribute("aria-busy", "true");
+    status.hidden = false;
+    status.textContent = savingLabel;
+    window.surveyPageLoader.setBusy(true, savingLabel);
+    timeout = window.setTimeout(function () {
+      finish();
+      status.textContent = "No llegó la confirmación. Revisá la planilla antes de volver a registrar para evitar duplicados.";
+    }, 45000);
+    try { form.submit(); }
+    catch (_) {
+      finish();
+      status.textContent = "No se pudo enviar " + recordLabel + ". Intentá nuevamente.";
+    }
   });
-  loadSellers();
+
+  window.addEventListener("message", function (event) {
+    if (!pending || !edificioAuth.fromFrame(event, frame) || !event.data) return;
+    const data = event.data;
+    if (![responseType, "auth-required", "auth-forbidden"].includes(data.type)) return;
+    finish();
+    if (data.success && data.type === responseType) {
+      form.reset();
+      register.disabled = true;
+      successDialog.addEventListener("close", function () {
+        window.location.href = "index.html?modulo=externos";
+      }, { once: true });
+      successDialog.showModal();
+      window.setTimeout(function () { successDialog.close(); }, 2000);
+    }
+    status.hidden = false;
+    status.textContent = data.message || "No se pudo guardar " + recordLabel + ".";
+  });
+
+  form.addEventListener("reset", function (event) {
+    if (pending) { event.preventDefault(); return; }
+    if (serviceOptions.length || paymentStatus || planStatus) window.setTimeout(function () {
+      syncServices();
+      syncPayment();
+      syncPlan();
+    }, 0);
+    status.hidden = true;
+    status.textContent = "";
+  });
 })();

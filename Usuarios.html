@@ -206,7 +206,7 @@
           <div class="fields">
             <div><label for="new-apellidos">Apellido/s <span class="required-marker" aria-hidden="true">*</span></label><input id="new-apellidos" name="apellidos" autocomplete="family-name" maxlength="200" pattern=".*\S.*" required></div>
             <div><label for="new-nombres">Nombre/s <span class="required-marker" aria-hidden="true">*</span></label><input id="new-nombres" name="nombres" autocomplete="given-name" maxlength="200" pattern=".*\S.*" required></div>
-            <div><label for="new-rol">Rol <span class="required-marker" aria-hidden="true">*</span></label><select id="new-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Terreno</option><option>Supervisor</option></select></div>
+            <div><label for="new-rol">Rol <span class="required-marker" aria-hidden="true">*</span></label><select id="new-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Externos</option><option>Supervisor</option></select></div>
             <div><label for="new-usuario">Usuario <span class="required-marker" aria-hidden="true">*</span></label><input id="new-usuario" name="usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="15" pattern="[a-zA-ZñÑ]{1,15}" title="Solo letras sin tildes, hasta 15 caracteres, sin espacios ni números." aria-describedby="new-usuario-error" required><p id="new-usuario-error" class="field-error" role="alert" hidden></p></div>
             <div><label for="new-clave">Clave <span class="required-marker" aria-hidden="true">*</span></label><input id="new-clave" name="clave" type="password" autocomplete="new-password" maxlength="500" required></div>
             <div><label for="new-supervisor">Supervisor (Opcional)</label><input id="new-supervisor" name="supervisor" maxlength="200"></div>
@@ -232,7 +232,7 @@
     <form id="edit-user-form">
       <fieldset id="edit-fields">
         <label for="edit-usuario">Usuario</label><input id="edit-usuario" name="usuario" readonly>
-        <label for="edit-rol">Rol</label><select id="edit-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Terreno</option><option>Supervisor</option></select>
+        <label for="edit-rol">Rol</label><select id="edit-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Externos</option><option>Supervisor</option></select>
         <label for="edit-clave">Nueva clave (opcional)</label><input id="edit-clave" name="clave" type="password" autocomplete="new-password" maxlength="500" placeholder="Dejar vacía para conservar la actual">
         <div class="actions"><button id="cancel-edit" class="secondary" type="button">Cancelar</button><button type="submit">Guardar cambios</button></div>
       </fieldset>

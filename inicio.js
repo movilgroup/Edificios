@@ -7,7 +7,6 @@
     const bars = document.getElementById("home-buildings-chart-bars");
     const axis = document.getElementById("home-buildings-chart-axis");
     const connectedStatus = document.getElementById("home-connected-status");
-    let pending = false;
 
     function renderConnected(records) {
       let yes = 0;
@@ -83,70 +82,24 @@
       status.textContent = missing ? missing + " edificios sin fecha de relevamiento." : "";
     }
 
-    function load() {
-      if (pending) return;
-      pending = true;
-      document.getElementById("loader").setAttribute("aria-label", "Cargando gráficos...");
-      window.edificioHomeLoader.setBusy(true);
-      retry.hidden = true;
-      status.textContent = "Cargando relevamientos de Edificios...";
-      connectedStatus.textContent = "Cargando edificios...";
-      bars.setAttribute("aria-busy", "true");
-      const frame = document.createElement("iframe");
-      frame.name = "home-buildings-monthly-" + Date.now();
-      frame.title = "Respuesta de relevamientos mensuales de Edificios";
-      frame.hidden = true;
-      const form = document.createElement("form");
-      form.hidden = true;
-      form.action = edificioAuth.endpoint;
-      form.target = frame.name;
-      const action = document.createElement("input");
-      action.type = "hidden";
-      action.name = "action";
-      action.value = "listarEdificios";
-      form.appendChild(action);
-      document.body.append(frame, form);
-      let timeout;
-      function cleanup() {
-        window.clearTimeout(timeout);
-        window.removeEventListener("message", receive);
-        frame.remove();
-        form.remove();
-        pending = false;
-        bars.removeAttribute("aria-busy");
-        window.edificioHomeLoader.setBusy(false);
-      }
-      function fail(message) {
-        cleanup();
-        status.textContent = message;
-        connectedStatus.textContent = message;
-        retry.hidden = false;
-      }
-      function receive(event) {
-        if (!edificioAuth.fromFrame(event, frame) || !event.data) return;
-        const data = event.data;
-        if (["auth-required", "auth-forbidden"].includes(data.type)) {
-          fail(data.message || "No se pudo validar el acceso.");
-          return;
-        }
-        if (data.type !== "edificio-list") return;
-        if (!data.success || !Array.isArray(data.results)) {
-          fail(data.message || "No se pudieron cargar los relevamientos.");
-          return;
-        }
-        cleanup();
-        render(data.results);
-      }
-      window.addEventListener("message", receive);
-      timeout = window.setTimeout(function () { fail("No se pudieron cargar los relevamientos. Intentá nuevamente."); }, 45000);
-      if (!edificioAuth.authorizeForm(form)) {
-        fail("Ingresá nuevamente para cargar los relevamientos.");
+    function update(state) {
+      retry.hidden = !state.error;
+      if (state.pending) {
+        status.textContent = "Cargando relevamientos de Edificios...";
+        connectedStatus.textContent = "Cargando edificios...";
+        bars.setAttribute("aria-busy", "true");
         return;
       }
-      try { form.submit(); }
-      catch (_) { fail("No se pudieron consultar los relevamientos. Intentá nuevamente."); }
+      bars.removeAttribute("aria-busy");
+      if (state.error) {
+        status.textContent = state.error;
+        connectedStatus.textContent = state.error;
+        return;
+      }
+      if (Array.isArray(state.results)) render(state.results);
     }
-    retry.addEventListener("click", load);
-    load();
+    window.addEventListener("building-records-updated", function (event) { update(event.detail); });
+    retry.addEventListener("click", function () { window.edificioBuildings.reload(); });
+    update(window.edificioBuildings.getState());
   });
 })();

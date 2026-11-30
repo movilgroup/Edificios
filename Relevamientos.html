@@ -6,225 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <style>
-    [hidden] { display: none !important; }
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      display: flex;
-      flex-direction: column;
-      background: #111;
-      color: #f5f5f5;
-      font-family: Arial, sans-serif;
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: clamp(1rem, 5vw, 2rem);
-    }
-
-    main {
-      flex: 1;
-      align-items: center;
-      display: flex;
-      flex-direction: column;
-      margin: 0 auto;
-      max-width: 42rem;
-      width: 100%;
-    }
-
-    .logo {
-      display: block;
-      height: auto;
-      margin-bottom: 27px;
-      max-width: 100%;
-      width: 132px;
-    }
-    .site-footer {
-      color: #bbb;
-      font-size: calc(13px - var(--desktop-font-reduction, 0px));
-      line-height: 1.5;
-      margin-top: auto;
-      padding-top: 28px;
-      text-align: center;
-      width: 100%;
-    }
-
-    .site-footer a {
-      color: #ddd;
-      text-underline-offset: 3px;
-    }
-
-    .site-footer a:hover {
-      color: #fff;
-    }
-
-    .site-footer a:focus-visible {
-      outline: 2px solid #fff;
-      outline-offset: 3px;
-    }
-
-    .legal-links {
-      margin: 0;
-    }
-
-    .legal-links span {
-      margin: 0 4px;
-    }
-
-    .copyright {
-      margin: 8px 0 0;
-    }
-
-    h1 {
-      color: #ccc;
-      font-size: calc(1.25rem - var(--desktop-font-reduction, 0px));
-      font-weight: 400;
-      margin: 0 0 1.5rem;
-      text-align: center;
-    }
-
-    .button {
-      align-items: center;
-      background: #d72d32;
-      border-radius: 0.875rem;
-      color: #fff;
-      display: flex;
-      justify-content: center;
-      min-height: 3.25rem;
-      padding: 0.5rem 1rem;
-      text-decoration: none;
-      width: 100%;
-      border: 0;
-      font: inherit;
-      cursor: pointer;
-    }
-
-    .button:hover {
-      background: #e13a3f;
-    }
-
-    #survey-form {
-      display: grid;
-      gap: 0.75rem;
-      width: 100%;
-    }
-
-    #survey-form label { color: #ccc; }
-    #survey-seller { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
-    #survey-seller.has-selection { background: #d72d32; border-color: #d72d32; color: #fff; }
-    #survey-seller:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-    #survey-sellers-status { margin: 0; color: #ccc; line-height: 1.5; }
-    #survey-sellers-retry { background: #444; }
-
-    .secondary-actions {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.75rem;
-    }
-
-    #register-survey { background: #218739; }
-    #register-survey:hover { background: #279c43; }
-    #menu-button { background: #666; }
-    #menu-button:hover { background: #777; }
-    #clear-form { background: #1769c2; }
-    #clear-form:hover { background: #207bdc; }
-
-    @media (max-width: 600px) {
-      .logo {
-        margin-bottom: 24px;
-        width: min(32vw, 120px);
-      }
-
-      body {
-      display: flex;
-      flex-direction: column;
-        padding:
-          max(1rem, env(safe-area-inset-top))
-          max(1rem, env(safe-area-inset-right))
-          max(1.5rem, env(safe-area-inset-bottom))
-          max(1rem, env(safe-area-inset-left));
-      }
-    }
-    /* Loader de entrada */
-    #loader {
-      position: fixed;
-      inset: 0;
-      background: black;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      z-index: 9999;
-      transition: opacity .4s ease;
-    }
-
-    #loader[hidden] { display: none; }
-    #loader.is-finished { opacity: 0; pointer-events: none; }
-
-    .logo-loader {
-      position: relative;
-      width: min(180px, 60vw);
-      aspect-ratio: 1;
-    }
-
-    .logo-base,
-    .logo-fill img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .logo-base { filter: grayscale(100%) brightness(0.5); }
-
-    .logo-fill {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      clip-path: inset(100% 0 0 0);
-    }
-
-    .logo-fill::after {
-      content: "";
-      position: absolute;
-      top: -50%;
-      left: -50%;
-      width: 200%;
-      height: 200%;
-      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.4), transparent);
-      transform: translateX(-100%) rotate(25deg);
-    }
-
-    #loader.is-running .logo-fill {
-      animation: llenar 2.2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
-    }
-
-    #loader.is-running .logo-fill::after {
-      animation: brillo 2.2s ease-in-out forwards;
-    }
-
-    @keyframes llenar {
-      from { clip-path: inset(100% 0 0 0); }
-      to { clip-path: inset(0 0 0 0); }
-    }
-
-    @keyframes brillo {
-      from { transform: translateX(-100%) rotate(25deg); }
-      to { transform: translateX(100%) rotate(25deg); }
-    }
-
-    .fade-in { animation: fadeIn .4s ease-in-out; }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .fade-in { animation: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="terreno-formularios.css">
 </head>
 <body>
   <div id="loader" role="status" aria-label="Cargando pantalla" hidden>
@@ -238,96 +20,88 @@
   <main>
     <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo" alt="Claro">
     <h1>Relevamientos</h1>
-    <form id="survey-form">
-      <label for="survey-seller">Vendedor</label>
-      <input id="survey-seller" name="vendedor" type="text" readonly required>
-      <p id="survey-sellers-status" role="status" aria-live="polite" hidden></p>
-      <button id="survey-sellers-retry" class="button" type="button" hidden>Reintentar cargar vendedores</button>
-      <button id="register-survey" class="button" type="button">Registrar Relevamiento</button>
+    <form id="survey-form" method="post" target="survey-response">
+      <input type="hidden" name="action" value="registrarRelevamiento">
+      <div class="survey-field">
+        <label for="survey-seller">Vendedor</label>
+        <input id="survey-seller" name="vendedor" type="text" readonly required>
+      </div>
+      <div class="survey-field">
+        <label for="survey-customer">Nombre y Apellido <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="survey-customer" name="nombreApellido" type="text" autocomplete="name" required>
+      </div>
+      <div class="survey-field">
+        <label for="survey-company">Empresa Actual <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="survey-company" name="empresaActual" required>
+          <option value="">Seleccionar empresa</option>
+          <option value="TIGO">TIGO</option>
+          <option value="PERSONAL">PERSONAL</option>
+          <option value="CLARO">CLARO</option>
+          <option value="NEO">NEO</option>
+          <option value="COPACO">COPACO</option>
+          <option value="Otros">Otros</option>
+        </select>
+      </div>
+      <fieldset class="service-field">
+        <legend>Tipo de servicio <span class="survey-required" aria-hidden="true">*</span></legend>
+        <input id="survey-service" name="tipoServicio" type="hidden">
+        <div class="service-options">
+          <label><input type="checkbox" data-service value="Internet/TV">Internet/TV</label>
+          <label><input type="checkbox" data-service value="Linea Movil">Línea Móvil</label>
+        </div>
+      </fieldset>
+      <div class="survey-field">
+        <label for="survey-payment-status">¿Cuánto paga actualmente por mes? (Gs.) <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="survey-payment-status" name="estadoPago" required>
+          <option value="Sin informar">Sin informar</option>
+          <option value="Sabe plan">Sabe plan</option>
+        </select>
+        <div id="survey-payment-details" class="survey-field" hidden>
+          <label for="survey-monthly-payment">Importe mensual (Gs.) <span class="survey-required" aria-hidden="true">*</span></label>
+          <input id="survey-monthly-payment" name="pagoMensual" type="number" inputmode="numeric" min="0" step="1" disabled>
+        </div>
+      </div>
+      <div class="survey-field">
+        <label for="survey-contact">Contacto <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="survey-contact" name="contacto" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981123456 o +595981123456." required>
+      </div>
+      <div class="survey-field">
+        <label for="survey-address">Dirección <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="survey-address" name="direccion" type="text" autocomplete="street-address" required>
+      </div>
+      <fieldset class="survey-interest">
+        <legend>Interés del Cliente <span class="survey-required" aria-hidden="true">*</span></legend>
+        <div class="interest-scale">
+          <span class="interest-end">Poco Interesado</span>
+          <label class="interest-option"><span>1</span><input type="radio" name="interesCliente" value="1" aria-label="1 — Poco interesado" required></label>
+          <label class="interest-option"><span>2</span><input type="radio" name="interesCliente" value="2" aria-label="2" required></label>
+          <label class="interest-option"><span>3</span><input type="radio" name="interesCliente" value="3" aria-label="3" required></label>
+          <label class="interest-option"><span>4</span><input type="radio" name="interesCliente" value="4" aria-label="4" required></label>
+          <label class="interest-option"><span>5</span><input type="radio" name="interesCliente" value="5" aria-label="5 — Muy interesado" required></label>
+          <span class="interest-end">Muy Interesado</span>
+        </div>
+      </fieldset>
+      <div class="survey-field">
+        <label for="survey-observations">Observaciones / Reclamos</label>
+        <textarea id="survey-observations" name="observacionesReclamos" rows="4"></textarea>
+      </div>
+      <p id="survey-status" role="status" aria-live="polite" hidden></p>
+      <button id="register-survey" class="button" type="submit">Registrar Relevamiento</button>
       <div class="secondary-actions">
-        <a id="menu-button" class="button" href="index.html?modulo=terreno">Menu</a>
+        <a id="menu-button" class="button" href="index.html?modulo=externos">Menu</a>
         <button id="clear-form" class="button" type="reset">Borrar Formulario</button>
       </div>
     </form>
+    <iframe name="survey-response" title="Respuesta del relevamiento" hidden></iframe>
+    <dialog id="registration-success" aria-labelledby="registration-success-title">
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
+      <h2 id="registration-success-title">Registro exitoso</h2>
+    </dialog>
   <footer class="site-footer">
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   </main>
-  <script>
-    document.getElementById("survey-form").addEventListener("reset", function () {
-      window.setTimeout(function () {
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      });
-    });
-
-    (function () {
-      const loader = document.getElementById("loader");
-      const content = document.querySelector("main");
-      const logo = loader.querySelector(".logo-base");
-      const fill = loader.querySelector(".logo-fill");
-      let finished = false;
-      let started = false;
-      let fallback;
-      let hideTimeout;
-      let sellersLoading = false;
-      let animationFinished = false;
-
-      window.surveyPageLoader = {
-        setBusy: function (busy) {
-          sellersLoading = busy;
-          if (busy) {
-            window.clearTimeout(hideTimeout);
-            finished = false;
-            loader.hidden = false;
-            loader.classList.remove("is-finished");
-            loader.setAttribute("aria-label", "Cargando vendedores");
-            content.inert = true;
-            content.setAttribute("aria-busy", "true");
-          } else if (animationFinished) {
-            finishLoader();
-          }
-        }
-      };
-
-      function finishLoader() {
-        animationFinished = true;
-        window.clearTimeout(fallback);
-        if (sellersLoading) return;
-        if (finished) return;
-        finished = true;
-        window.clearTimeout(fallback);
-        loader.classList.add("is-finished");
-        content.inert = false;
-        content.removeAttribute("aria-busy");
-        content.classList.add("fade-in");
-        hideTimeout = window.setTimeout(function () { loader.hidden = true; }, 400);
-      }
-
-      function startLoader() {
-        if (started || finished) return;
-        started = true;
-        if (!logo.naturalWidth) {
-          finishLoader();
-          return;
-        }
-        loader.classList.add("is-running");
-      }
-
-      loader.hidden = false;
-      content.inert = true;
-      content.setAttribute("aria-busy", "true");
-      fill.addEventListener("animationend", function (event) {
-        if (event.target === fill && event.animationName === "llenar") finishLoader();
-      });
-      logo.addEventListener("load", startLoader, { once: true });
-      logo.addEventListener("error", finishLoader, { once: true });
-      fallback = window.setTimeout(finishLoader, 6000);
-      if (logo.complete) startLoader();
-      window.addEventListener("pageshow", function (event) {
-        if (event.persisted) finishLoader();
-      });
-    })();
-  </script>
+  <script src="terreno-formularios-loader.js"></script>
   <script src="relevamientos.js"></script>
 </body>
 </html>
