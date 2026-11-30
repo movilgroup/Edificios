@@ -200,6 +200,7 @@ function doPost(event) {
   if (parameters.action === "registrarAccionComercial") {
     return saveCommercialAction(parameters);
   }
+  if (parameters.action === "listarRelevamientos") return listTerrainSurveys(parameters);
   if (!hasBuildingRole(parameters.sessionToken)) {
     return submitResponse(false, "Tu rol no tiene acceso a las opciones de Edificios.", "auth-forbidden");
   }
@@ -339,8 +340,47 @@ function saveTerrainSurvey(parameters) {
   }
 }
 
+function listTerrainSurveys(parameters) {
+  const actor = getAuthSession(parameters.sessionToken);
+  if (!actor) return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
+  if (normalizeUserRole_(actor.rol) !== "Supervisor") {
+    return submitResponse(false, "Solo Supervisor puede consultar el resumen de relevamientos.", "auth-forbidden");
+  }
+  try {
+    const spreadsheet = SpreadsheetApp.openById(TERRAIN_SPREADSHEET_ID);
+    const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
+    if (!sheet) throw new Error("No se encontró la pestaña de Relevamientos.");
+    const results = [];
+    if (sheet.getLastRow() > 0) {
+      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+        .map(function (value) { return value.trim().toUpperCase(); });
+      const dateColumn = headers.indexOf("FECHA");
+      const sellerColumn = headers.indexOf("VENDEDOR");
+      if (dateColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas FECHA y VENDEDOR.");
+      if (sheet.getLastRow() > 1) {
+        const supervisors = readSellerSupervisors_();
+        const timeZone = spreadsheet.getSpreadsheetTimeZone();
+        sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues().forEach(function (row) {
+          if (row.every(function (value) { return value === ""; })) return;
+          const seller = String(row[sellerColumn] || "").trim().replace(/\s+/g, " ");
+          results.push({
+            fecha: normalizeVisitSearchDate(row[dateColumn], timeZone),
+            vendedor: seller,
+            supervisor: supervisors.get(seller.toLocaleLowerCase("es")) || ""
+          });
+        });
+      }
+    }
+    return submitResponse(true, "Relevamientos cargados.", "terrain-list", results);
+  } catch (error) {
+    console.error(error);
+    return submitResponse(false, "No se pudieron cargar los relevamientos. Revisá la configuración y el acceso a la planilla.", "terrain-list", []);
+  }
+}
+
 function doGet(event) {
   const parameters = event && event.parameter ? event.parameter : {};
+  if (parameters.action === "listarRelevamientos") return listTerrainSurveys(parameters);
   if (!getAuthSession(parameters.sessionToken)) {
     return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
   }

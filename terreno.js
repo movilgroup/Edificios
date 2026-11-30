@@ -151,4 +151,12 @@
     render();
     date.focus();
   });
+  window.addEventListener("terrain-load-state", function (event) {
+    const state = event.detail;
+    if (state.pending || state.error) {
+      status.textContent = state.error || "Cargando relevamientos de Externos...";
+      date.disabled = true;
+      sellerFilter.disabled = true;
+    }
+  });
 })();

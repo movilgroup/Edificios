@@ -11,7 +11,7 @@
   `;
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
-  const endpoint = "https://script.google.com/macros/s/AKfycby3EkAkZikxy-usDKRLJ0ItDHfBt9f87lShStKd2NCFrcKrQKbr_aeXf4zBzDL37SZZSw/exec";
+  const endpoint = "https://script.google.com/macros/s/AKfycbzHtFDWI5XBgmty0WELVJRbpJ48wifzsoRI4Up8cf073LAnNQYYMhXJLwLwLLR_04UHGA/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
     comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",

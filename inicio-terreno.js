@@ -82,6 +82,20 @@
     window.addEventListener("terrain-records-updated", function (event) {
       render(event.detail);
     });
+    window.addEventListener("terrain-load-state", function (event) {
+      const state = event.detail;
+      if (state.pending || state.error) {
+        barStatus.textContent = pieStatus.textContent = state.error || "Cargando relevamientos de Externos...";
+      }
+    });
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "logout-button";
+    retry.textContent = "Reintentar";
+    retry.hidden = true;
+    barStatus.insertAdjacentElement("afterend", retry);
+    retry.addEventListener("click", function () { window.terrenoData.reload(); });
+    window.addEventListener("terrain-load-state", function (event) { retry.hidden = !event.detail.error; });
     render(window.terrenoDashboard ? window.terrenoDashboard.getRecords() : null);
   });
 })();
