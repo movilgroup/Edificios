@@ -131,6 +131,8 @@
     #survey-form #survey-seller.has-selection,
     #survey-form select:valid { background: #d72d32; border-color: #d72d32; color: #fff; }
     #survey-seller:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    #external-sellers-status { margin: 0; color: #ccc; line-height: 1.5; }
+    #external-sellers-retry { background: #444; }
     #survey-sellers-status { margin: 0; color: #ccc; line-height: 1.5; }
     #survey-sellers-retry { background: #444; }
 

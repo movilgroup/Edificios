@@ -215,13 +215,26 @@ function doPost(event) {
   return saveEdificioNuevo(parameters);
 }
 
+function externalSellerForRecord_(actor, parameters) {
+  if (normalizeUserRole_(actor.rol) !== "Supervisor") {
+    return String(actor.nombre || actor.usuario || "").trim();
+  }
+  const selected = String(parameters.vendedor || "").trim();
+  if (!selected || !readSellers("Externos").includes(selected)) {
+    throw new Error("Seleccioná un vendedor de Externos disponible.");
+  }
+  return selected;
+}
+
 function saveCommercialAction(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
   if (!actor || !["Externos", "Supervisor"].includes(normalizeUserRole_(actor.rol))) {
     return submitResponse(false, "Tu rol no tiene acceso a Acciones Comerciales.", "auth-forbidden");
   }
   const text = function (key) { return String(parameters[key] || "").trim(); };
-  const seller = String(actor.nombre || actor.usuario || "").trim();
+  let seller;
+  try { seller = externalSellerForRecord_(actor, parameters); }
+  catch (error) { return submitResponse(false, "No se pudo validar el vendedor. Seleccioná un vendedor de Externos disponible.", "commercial-submit"); }
   const supervisor = text("supervisor");
   const customer = text("nombreApellido");
   const home = text("tipoVivienda");
@@ -274,7 +287,9 @@ function saveTerrainSurvey(parameters) {
     return submitResponse(false, "Tu rol no tiene acceso a Relevamientos.", "auth-forbidden");
   }
   const text = function (key) { return String(parameters[key] || "").trim(); };
-  const seller = String(actor.nombre || actor.usuario || "").trim();
+  let seller;
+  try { seller = externalSellerForRecord_(actor, parameters); }
+  catch (error) { return submitResponse(false, "No se pudo validar el vendedor. Seleccioná un vendedor de Externos disponible.", "survey-submit"); }
   const customer = text("nombreApellido");
   const company = text("empresaActual");
   const services = text("tipoServicio").split(/\r?\n/).map(function (value) { return value.trim(); }).filter(Boolean);

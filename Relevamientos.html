@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js"></script>
+  <script src="auth.js?v=20261130-externos"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
@@ -25,6 +25,8 @@
       <div class="survey-field">
         <label for="survey-seller">Vendedor</label>
         <input id="survey-seller" name="vendedor" type="text" readonly required>
+        <p id="external-sellers-status" role="status" aria-live="polite" hidden></p>
+        <button id="external-sellers-retry" class="button" type="button" hidden>Reintentar cargar vendedores</button>
       </div>
       <div class="survey-field">
         <label for="survey-customer">Nombre y Apellido <span class="survey-required" aria-hidden="true">*</span></label>
@@ -93,6 +95,7 @@
       </div>
     </form>
     <iframe name="survey-response" title="Respuesta del relevamiento" hidden></iframe>
+    <iframe name="external-sellers-response" title="Lista de vendedores de Externos" hidden></iframe>
     <dialog id="registration-success" aria-labelledby="registration-success-title">
       <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
       <h2 id="registration-success-title">Registro exitoso</h2>
@@ -102,6 +105,6 @@
   </footer>
   </main>
   <script src="terreno-formularios-loader.js"></script>
-  <script src="relevamientos.js"></script>
+  <script src="relevamientos.js?v=20261130-vendedores"></script>
 </body>
 </html>

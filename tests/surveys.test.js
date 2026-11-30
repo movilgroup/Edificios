@@ -32,6 +32,7 @@ const api = new Function(...Object.keys(services), source + `
   getAuthSession = token => ({terrain: {rol: 'Terreno', nombre: 'Vendedor autenticado'},
     supervisor: {rol: 'Supervisor', nombre: 'Supervisor autenticado'}, building: {rol: 'Edificios'}}[token] || null);
   submitResponse = (success, message, type) => ({success, message, type});
+  readSellers = role => { if (role !== 'Externos') throw new Error('Unexpected seller role'); return ['Vendedor elegido']; };
   return {doPost};
 `)(...Object.values(services));
 const valid = {
@@ -49,8 +50,10 @@ assert.equal(rows[1][6], "'0981000000", "Phone retains leading zero as literal t
 assert.equal(rows[1][8], 4);
 assert.equal(rows[1][9], "'=NO_EJECUTAR()", "Observations cannot execute formulas");
 assert.equal(formats[0].column, 7);
-assert.equal(request({ sessionToken: "supervisor", tipoServicio: "Linea Movil", empresaActual: "Otros", contacto: "+595981000000", pagoMensual: "0" }).success, true);
-assert.equal(rows[2][1], "Supervisor autenticado");
+assert.equal(request({ sessionToken: "supervisor", vendedor: "Vendedor elegido", tipoServicio: "Linea Movil", empresaActual: "Otros", contacto: "+595981000000", pagoMensual: "0" }).success, true);
+assert.equal(rows[2][1], "Vendedor elegido", "Supervisor saves the selected external seller");
+assert.equal(request({ sessionToken: "supervisor", vendedor: "" }).success, false, "Supervisor must select a seller");
+assert.equal(request({ sessionToken: "supervisor", vendedor: "Inventado" }).success, false, "Supervisor cannot submit an unknown seller");
 assert.equal(request({ tipoServicio: "Internet/TV\nLinea Movil" }).success, true);
 assert.equal(rows[3][4], "Internet/TV\nLinea Movil", "Both selected services are saved in the same cell");
 assert.equal(request({ estadoPago: "Sin informar", pagoMensual: "" }).success, true);

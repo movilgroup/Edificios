@@ -32,6 +32,7 @@ const api = new Function(...Object.keys(services), source + `
   getAuthSession = token => ({terrain: {rol: 'Terreno', nombre: 'Vendedor autenticado'},
     supervisor: {rol: 'Supervisor', nombre: 'Supervisor autenticado'}, building: {rol: 'Edificios'}}[token] || null);
   submitResponse = (success, message, type) => ({success, message, type});
+  readSellers = role => { if (role !== 'Externos') throw new Error('Unexpected seller role'); return ['Vendedor elegido']; };
   return {doPost};
 `)(...Object.values(services));
 const valid = {
@@ -52,8 +53,10 @@ assert.equal(rows[1][4], "Casa");
 assert.equal(rows[1][6], "'0981000000", "Phone keeps its leading zero");
 assert.equal(rows[1][8], "'=NO_EJECUTAR()", "Plan is stored as literal text");
 assert.equal(rows[1][9], "'+NO_EJECUTAR()", "Observations are stored as literal text");
-assert.equal(request({ sessionToken: "supervisor", supervisor: "Carlos", tipoVivienda: "Edificio", empresaActual: "PERSONAL", contacto: "+595981000000", recuerdaPlan: "No", planActual: "Dato anterior", observaciones: "" }).success, true);
-assert.equal(rows[2][1], "Supervisor autenticado");
+assert.equal(request({ sessionToken: "supervisor", vendedor: "Vendedor elegido", supervisor: "Carlos", tipoVivienda: "Edificio", empresaActual: "PERSONAL", contacto: "+595981000000", recuerdaPlan: "No", planActual: "Dato anterior", observaciones: "" }).success, true);
+assert.equal(rows[2][1], "Vendedor elegido", "Supervisor saves the selected external seller");
+assert.equal(request({ sessionToken: "supervisor", vendedor: "" }).success, false, "Supervisor must select a seller");
+assert.equal(request({ sessionToken: "supervisor", vendedor: "Inventado" }).success, false, "Unknown sellers cannot be saved");
 assert.equal(rows[2][8], "", "Selecting No ignores stale plan details");
 assert.equal(request({ supervisor: "Yadira", empresaActual: "Otros", recuerdaPlan: "Si" }).success, true);
 assert.equal(rows[3][8], "'=NO_EJECUTAR()", "Selecting Yes saves the supplied plan");
