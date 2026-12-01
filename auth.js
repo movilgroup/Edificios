@@ -54,6 +54,7 @@
     if (!current) return false;
     const normalize = function (value) {
       const name = value.trim().toLowerCase();
+      if (["gerencia", "backoffice"].includes(name)) return "supervisor";
       return ["terrero", "terreno"].includes(name) ? "externos" : name;
     };
     const assignedRole = normalize(current.rol);
@@ -299,7 +300,7 @@
       profileName.textContent = current.nombre || current.usuario;
       const profileRole = document.createElement("p");
       profileRole.className = "profile-role";
-      profileRole.textContent = "Supervisor";
+      profileRole.textContent = current.rol;
       const logout = document.createElement("button");
       logout.className = "sidebar-logout";
       logout.type = "button";

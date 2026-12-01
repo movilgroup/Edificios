@@ -217,7 +217,7 @@ function doPost(event) {
 }
 
 function externalSellerForRecord_(actor, parameters) {
-  if (normalizeUserRole_(actor.rol) !== "Supervisor") {
+  if (!hasSupervisorRole_(actor.rol)) {
     return String(actor.nombre || actor.usuario || "").trim();
   }
   const selected = String(parameters.vendedor || "").trim();
@@ -229,7 +229,7 @@ function externalSellerForRecord_(actor, parameters) {
 
 function saveCommercialAction(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
-  if (!actor || !["Externos", "Supervisor"].includes(normalizeUserRole_(actor.rol))) {
+  if (!actor || !(normalizeUserRole_(actor.rol) === "Externos" || hasSupervisorRole_(actor.rol))) {
     return submitResponse(false, "Tu rol no tiene acceso a Acciones Comerciales.", "auth-forbidden");
   }
   const text = function (key) { return String(parameters[key] || "").trim(); };
@@ -284,7 +284,7 @@ function saveCommercialAction(parameters) {
 
 function saveTerrainSurvey(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
-  if (!actor || !["Externos", "Supervisor"].includes(normalizeUserRole_(actor.rol))) {
+  if (!actor || !(normalizeUserRole_(actor.rol) === "Externos" || hasSupervisorRole_(actor.rol))) {
     return submitResponse(false, "Tu rol no tiene acceso a Relevamientos.", "auth-forbidden");
   }
   const text = function (key) { return String(parameters[key] || "").trim(); };
@@ -343,8 +343,8 @@ function saveTerrainSurvey(parameters) {
 function listTerrainSurveys(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
   if (!actor) return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
-  if (normalizeUserRole_(actor.rol) !== "Supervisor") {
-    return submitResponse(false, "Solo Supervisor puede consultar el resumen de relevamientos.", "auth-forbidden");
+  if (!hasSupervisorRole_(actor.rol)) {
+    return submitResponse(false, "Solo Supervisor, Gerencia y Backoffice pueden consultar el resumen de relevamientos.", "auth-forbidden");
   }
   try {
     const spreadsheet = SpreadsheetApp.openById(TERRAIN_SPREADSHEET_ID);
@@ -422,8 +422,12 @@ function getUserAuthVersion_(usuario) {
 
 function normalizeUserRole_(value) {
   const role = String(value || "").trim().toLowerCase();
-  const roles = { edificios: "Edificios", externos: "Externos", terreno: "Externos", terrero: "Externos", supervisor: "Supervisor" };
+  const roles = { edificios: "Edificios", externos: "Externos", terreno: "Externos", terrero: "Externos", supervisor: "Supervisor", gerencia: "Gerencia", backoffice: "Backoffice" };
   return Object.prototype.hasOwnProperty.call(roles, role) ? roles[role] : "";
+}
+
+function hasSupervisorRole_(role) {
+  return ["Supervisor", "Gerencia", "Backoffice"].includes(normalizeUserRole_(role));
 }
 
 function userSheetText_(value) {
@@ -448,8 +452,8 @@ function manageUsers(parameters) {
     lock.waitLock(30000);
     const actor = getAuthSession(parameters.sessionToken);
     if (!actor) return submitResponse(false, "Ingresá nuevamente.", "auth-required");
-    if (normalizeUserRole_(actor.rol) !== "Supervisor") {
-      return submitResponse(false, "Solo Supervisor puede administrar usuarios.", "auth-forbidden");
+    if (!hasSupervisorRole_(actor.rol)) {
+      return submitResponse(false, "Solo Supervisor, Gerencia y Backoffice pueden administrar usuarios.", "auth-forbidden");
     }
     const sheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID).getSheets().find(function (candidate) {
       return candidate.getSheetId() === SELLERS_SHEET_ID;
@@ -497,10 +501,10 @@ function manageUsers(parameters) {
       const index = targets[0];
       const otherSupervisors = rows.some(function (row, rowIndex) {
         return rowIndex !== index && isActiveUserRow_(row, headers) && row[userColumn].trim() && row[passwordColumn] &&
-          normalizeUserRole_(row[roleColumn]) === "Supervisor";
+          hasSupervisorRole_(row[roleColumn]);
       });
-      if (normalizeUserRole_(rows[index][roleColumn]) === "Supervisor" && !otherSupervisors) {
-        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor.", "users-admin");
+      if (hasSupervisorRole_(rows[index][roleColumn]) && !otherSupervisors) {
+        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor, Gerencia o Backoffice.", "users-admin");
       }
       PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());
       let removedColumn = userDateColumn_(headers, "baja");
@@ -577,10 +581,10 @@ function manageUsers(parameters) {
       }
       const otherSupervisors = rows.filter(function (row, rowIndex) {
         return rowIndex !== index && isActiveUserRow_(row, headers) && row[userColumn].trim() && row[passwordColumn] &&
-          normalizeUserRole_(row[roleColumn]) === "Supervisor";
+          hasSupervisorRole_(row[roleColumn]);
       });
-      if (previousRole === "Supervisor" && rol !== "Supervisor" && !otherSupervisors.length) {
-        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor.", "users-admin");
+      if (hasSupervisorRole_(previousRole) && !hasSupervisorRole_(rol) && !otherSupervisors.length) {
+        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor, Gerencia o Backoffice.", "users-admin");
       }
       if (rol !== previousRole || clave) {
         PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());
@@ -607,7 +611,7 @@ function manageUsers(parameters) {
 
 function hasBuildingRole(token) {
   const session = getAuthSession(token);
-  return Boolean(session && ["edificios", "supervisor"].includes(session.rol.trim().toLowerCase()));
+  return Boolean(session && (normalizeUserRole_(session.rol) === "Edificios" || hasSupervisorRole_(session.rol)));
 }
 
 function login(parameters) {

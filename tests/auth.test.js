@@ -66,7 +66,7 @@ function runAuthTests(source, existingDateColumns) {
     HtmlService: { XFrameOptionsMode: { ALLOWALL: 1 }, createHtmlOutput: html => ({ html, setXFrameOptionsMode() { return this; } }) },
     console: { error() {} }
   };
-  const api = new Function(...Object.keys(services), source + "; return {doPost, doGet, getAuthSession, readSellers};")(...Object.values(services));
+  const api = new Function(...Object.keys(services), source + "; return {doPost, doGet, getAuthSession, readSellers, hasBuildingRole};")(...Object.values(services));
   function post(parameters) {
     const response = api.doPost({ parameter: parameters });
     return JSON.parse(response.html.match(/postMessage\((.*), '\*'\)/)[1]);
@@ -200,6 +200,22 @@ function runAuthTests(source, existingDateColumns) {
   assert(!post({ action: "eliminarUsuario", usuario: "ADMINDOS", sessionToken: admin2Token }).success,
     "Inactive Supervisor does not allow deleting the last active Supervisor");
   assert(adminPost({ action: "listarUsuarios" }).type === "auth-required", "Demoted Supervisor cannot reuse old session");
+  for (const role of ["Gerencia", "Backoffice"]) {
+    const usuario = role.toUpperCase();
+    assert(post({ action: "crearUsuario", usuario, clave: "role-test", rol: role.toLowerCase(), sessionToken: admin2Token }).success,
+      role + " can be selected when creating a user");
+    const session = login(usuario, "role-test").record;
+    assert(session.rol === role, role + " is preserved in the login session");
+    assert(post({ action: "listarUsuarios", sessionToken: session.token }).success, role + " can administer users");
+    assert(api.hasBuildingRole(session.token),
+      role + " can access building operations");
+    assert(post({ action: "actualizarUsuario", usuario: "edificio", rol: role, sessionToken: session.token }).success,
+      role + " can edit user roles");
+    assert(post({ action: "actualizarUsuario", usuario: "edificio", rol: "Edificios", sessionToken: session.token }).success,
+      role + " can restore a user role");
+    assert(post({ action: "eliminarUsuario", usuario, sessionToken: session.token }).success,
+      role + " can deactivate users");
+  }
   return passed;
 }
 

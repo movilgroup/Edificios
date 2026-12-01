@@ -217,9 +217,8 @@
       #terrain-sellers-table tbody tr:last-child td { border-bottom: 0; }
       #terrain-sellers-table tbody tr:nth-child(even) { background: #242424; }
       #terrain-sellers-table .terrain-table-empty { text-align: center; color: #bbb; }
-      body.has-supervisor-sidebar.terrain-menu main > nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-      body.has-supervisor-sidebar.terrain-menu #terrain-commercial-actions { grid-column: 2; }
-      body.terrain-menu main > nav > a[data-menu="externos"] { min-height: 52px; padding: 12px; font: inherit; border-radius: 14px; }
+      body.terrain-menu main > nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+      body.terrain-menu main > nav > a[data-menu="externos"] { min-width: 0; min-height: 52px; padding: 12px; font: inherit; border-radius: 14px; overflow-wrap: anywhere; }
       body.terrain-menu main > nav > a[href="Relevamientos.html"] { background: #218739; }
       body.terrain-menu main > nav > a[href="Relevamientos.html"]:hover { background: #279c43; }
       body.has-supervisor-sidebar.terrain-menu #back-to-supervisor { display: none; }
@@ -359,8 +358,7 @@
       body.has-supervisor-sidebar .terrain-date-filter,
       body.has-supervisor-sidebar .terrain-date-controls { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin-left: 0; gap: 8px; }
       body.has-supervisor-sidebar .building-shortcuts { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
-      body.has-supervisor-sidebar.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
-      body.has-supervisor-sidebar.terrain-menu #terrain-commercial-actions { grid-column: auto; }
+      body.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
       body.has-supervisor-sidebar .terrain-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
       body.has-supervisor-sidebar .terrain-chart { padding: 16px 12px; }
       body.has-supervisor-sidebar .terrain-chart h2 { font-size: 17px; line-height: 1.4; }

@@ -50,6 +50,14 @@ function setup(role, alreadyChecked = false) {
 }
 
 const supervisor = setup(" Supervisor ");
+for (const role of ["Gerencia", "Backoffice"]) {
+  const admin = setup(role);
+  admin.ready();
+  assert.equal(admin.submissions, 1, role + " loads today's visits");
+  assert.equal(admin.dialog.open, false);
+  admin.respond([{ nombre: "Edificio de prueba", direccion: "Calle 100" }]);
+  assert.equal(admin.dialog.open, true, role + " sees scheduled visits like Supervisor");
+}
 supervisor.ready();
 assert.equal(supervisor.submissions, 1);
 assert.match(supervisor.form.elements.busqueda.value, /^\d{4}-\d{2}-\d{2}$/);
