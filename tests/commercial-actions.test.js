@@ -8,7 +8,10 @@ const sheet = {
   getLastRow: () => rows.length,
   getRange(row, column, count = 1, width = 1) {
     return {
-      setNumberFormat(format) { assert.equal(column, 7); assert.equal(format, "@"); phoneFormats += 1; },
+      setNumberFormat(format) {
+        if (column === 7) { assert.equal(format, "@"); phoneFormats += 1; }
+        else { assert.equal(column, 9); assert.equal(format, "#,##0"); }
+      },
       getDisplayValues: () => [rows[row - 1].slice(column - 1, column - 1 + width)],
       setValues(values) {
         values.forEach((valuesRow, offset) => {
@@ -39,7 +42,8 @@ const valid = {
   action: "registrarAccionComercial", sessionToken: "terrain", vendedor: "Nombre falsificado",
   supervisor: "Rojas", nombreApellido: "Cliente de prueba", tipoVivienda: "Casa",
   domicilio: "Domicilio de prueba", contacto: "0981000000", empresaActual: "TIGO",
-  planActual: "=NO_EJECUTAR()", observaciones: "+NO_EJECUTAR()"
+  ciudad: "Asunción", latitud: "-25.3", longitud: "-57.6",
+  recuerdaPlan: "Si", planActual: "150000", observaciones: "+NO_EJECUTAR()"
 };
 function request(changes = {}) { return api.doPost({ parameter: { ...valid, ...changes } }); }
 const saved = request();
@@ -51,7 +55,8 @@ assert.equal(rows[1][1], "Vendedor autenticado", "Seller cannot be spoofed from 
 assert.equal(rows[1][2], "Rojas");
 assert.equal(rows[1][4], "Casa");
 assert.equal(rows[1][6], "'0981000000", "Phone keeps its leading zero");
-assert.equal(rows[1][8], "'=NO_EJECUTAR()", "Plan is stored as literal text");
+assert.equal(rows[1][8], 150000, "Plan is stored as a numeric currency amount");
+assert.deepEqual(rows[1].slice(10, 13), ["Asunción", -25.3, -57.6]);
 assert.equal(rows[1][9], "'+NO_EJECUTAR()", "Observations are stored as literal text");
 assert.equal(request({ sessionToken: "supervisor", vendedor: "Vendedor elegido", supervisor: "Carlos", tipoVivienda: "Edificio", empresaActual: "PERSONAL", contacto: "+595981000000", recuerdaPlan: "No", planActual: "Dato anterior", observaciones: "" }).success, true);
 assert.equal(rows[2][1], "Vendedor elegido", "Supervisor saves the selected external seller");
@@ -59,10 +64,13 @@ assert.equal(request({ sessionToken: "supervisor", vendedor: "" }).success, fals
 assert.equal(request({ sessionToken: "supervisor", vendedor: "Inventado" }).success, false, "Unknown sellers cannot be saved");
 assert.equal(rows[2][8], "", "Selecting No ignores stale plan details");
 assert.equal(request({ supervisor: "Yadira", empresaActual: "Otros", recuerdaPlan: "Si" }).success, true);
-assert.equal(rows[3][8], "'=NO_EJECUTAR()", "Selecting Yes saves the supplied plan");
+assert.equal(rows[3][8], 150000, "Selecting Yes saves the supplied amount");
 for (const changes of [
   { supervisor: "" }, { supervisor: "Desconocido" }, { nombreApellido: " " },
-  { tipoVivienda: "Otro" }, { domicilio: "" }, { contacto: "abcdef" },
+  { tipoVivienda: "Otro" }, { contacto: "abcdef" },
+  { ciudad: "Otra" }, { latitud: "" }, { longitud: "" }, { latitud: "91" }, { longitud: "-181" },
+  { latitud: "NaN" }, { longitud: "Infinity" },
+  { planActual: "=NO_EJECUTAR()" }, { planActual: "-1" }, { planActual: "1.5" }, { planActual: "9007199254740992" },
   { contacto: "1-----" }, { empresaActual: "Inventada" },
   { recuerdaPlan: "Otro" }, { recuerdaPlan: "Si", planActual: " " }
 ]) assert.equal(request(changes).success, false, JSON.stringify(changes));
@@ -75,4 +83,19 @@ assert.equal(request().success, false, "Existing data with unexpected headers is
 assert.equal(rows.length, 4);
 assert.equal(phoneFormats, 3);
 assert.equal(released, 4, "Locks are released after successful and failed writes");
+rows = [];
+assert.equal(request({ domicilio: "", contacto: "", ciudad: "Capiatá", latitud: "0", longitud: "0", planActual: "0" }).success, true);
+assert.deepEqual(rows[1].slice(5, 7), ["", ""], "Address and contact are optional");
+assert.deepEqual(rows[1].slice(10, 13), ["Capiatá", 0, 0]);
+rows[0] = rows[0].slice(0, 10);
+assert.equal(request({ ciudad: "Fernando de la Mora" }).success, true, "Legacy headers gain location columns");
+assert.deepEqual(rows[0].slice(10), ["CIUDAD", "LATITUD", "LONGITUD", "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"]);
+assert.equal(request({ coordenadas: "6G8J+R9 Asunción", latitud: "", longitud: "", altura: "123", calleTransversal: "Secundaria" }).success, true);
+assert.deepEqual(rows.at(-1).slice(11), ["", "", "123", "Secundaria", "6G8J+R9 Asunción"]);
+assert.equal(request({ coordenadas: "8FVC9G8F+6X", altura: "0" }).success, true);
+assert.equal(rows.at(-1).at(-1), "8FVC9G8F+6X");
+assert.equal(request({ coordenadas: "https://www.google.com/maps/@-25.3,-57.6,16z" }).success, true);
+assert.deepEqual(rows.at(-1).slice(11, 13), [-25.3, -57.6]);
+for (const coordenadas of ["6G8J+R9", "91, -57.6", "texto"]) assert.equal(request({ coordenadas }).success, false);
+assert.equal(request({ altura: "-1" }).success, false);
 console.log("Commercial registration, destination, authorization and validation checks passed.");

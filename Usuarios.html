@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111111">
   <title>Administrar usuarios</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <script src="auth.js?v=20261130-externos"></script>
+  <script src="auth.js?v=20261201-pie-movil"></script>
   <style>
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -22,6 +22,7 @@
     label { display: block; margin-bottom: 8px; }
     input, select { width: 100%; border: 1px solid #666; border-radius: 9px; background: #242424; color: #fff; padding: 13px; font: inherit; font-size: calc(16px - var(--desktop-font-reduction, 0px)); min-width: 0; }
     input[readonly] { color: #bbb; }
+    input[name="usuario"] { text-transform: uppercase; }
     #new-usuario[aria-invalid="true"] { border-color: #ff6b6b; }
     .field-error { color: #ff6b6b; margin: 8px 0 0; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
     .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
@@ -40,6 +41,8 @@
     #toggle-users.show-active:hover { background: #a1ddf5; border-color: #a1ddf5; }
     #create-user-form button[type="submit"] { background: #218739; }
     #create-user-form button[type="submit"]:hover { background: #279c43; }
+    #create-user-form button[type="reset"] { background: #1769c2; }
+    #create-user-form button[type="reset"]:hover { background: #207bdc; }
     select.role-selected { background: #d72d32; border-color: #d72d32; color: #fff; }
     select option { color: #fff; }
     .user-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
@@ -53,6 +56,7 @@
       .user-actions button { flex: 0 0 auto; min-height: 36px; padding: 8px 12px; font-size: calc(13px - var(--desktop-font-reduction, 0px)); border-radius: 8px; }
     }
     .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+    #create-user-form .actions { display: grid; grid-template-columns: repeat(2, 1fr); width: max-content; max-width: 100%; margin-left: auto; }
     :focus-visible { outline: 3px solid white; outline-offset: 3px; }
     #new-usuario[aria-invalid="true"] { outline-color: #ff6b6b; }
     #admin-status { min-height: 24px; margin: 16px 0; color: #eee; overflow-wrap: anywhere; }
@@ -207,12 +211,12 @@
             <div><label for="new-apellidos">Apellido/s <span class="required-marker" aria-hidden="true">*</span></label><input id="new-apellidos" name="apellidos" autocomplete="family-name" maxlength="200" pattern=".*\S.*" required></div>
             <div><label for="new-nombres">Nombre/s <span class="required-marker" aria-hidden="true">*</span></label><input id="new-nombres" name="nombres" autocomplete="given-name" maxlength="200" pattern=".*\S.*" required></div>
             <div><label for="new-rol">Rol <span class="required-marker" aria-hidden="true">*</span></label><select id="new-rol" name="rol" required><option value="">Seleccionar rol</option><option>Edificios</option><option>Externos</option><option>Supervisor</option><option>Gerencia</option><option>Backoffice</option></select></div>
-            <div><label for="new-usuario">Usuario <span class="required-marker" aria-hidden="true">*</span></label><input id="new-usuario" name="usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="15" pattern="[a-zA-ZñÑ]{1,15}" title="Solo letras sin tildes, hasta 15 caracteres, sin espacios ni números." aria-describedby="new-usuario-error" required><p id="new-usuario-error" class="field-error" role="alert" hidden></p></div>
+            <div><label for="new-usuario">Usuario <span class="required-marker" aria-hidden="true">*</span></label><input id="new-usuario" name="usuario" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="15" pattern="[a-zA-ZñÑ]{1,15}" title="Solo letras sin tildes, hasta 15 caracteres, sin espacios ni números." aria-describedby="new-usuario-error" required><p id="new-usuario-error" class="field-error" role="alert" hidden></p></div>
             <div><label for="new-clave">Clave <span class="required-marker" aria-hidden="true">*</span></label><input id="new-clave" name="clave" type="password" autocomplete="new-password" maxlength="500" required></div>
             <div><label for="new-supervisor">Supervisor (Opcional)</label><input id="new-supervisor" name="supervisor" maxlength="200"></div>
           </div>
           <p class="required-note">* Campos obligatorios</p>
-          <div class="actions"><button type="submit">Crear usuario</button></div>
+          <div class="actions"><button type="submit">Crear usuario</button><button type="reset">Borrar formulario</button></div>
         </fieldset>
       </form>
     </section>
@@ -249,6 +253,6 @@
       <div class="actions"><button id="cancel-delete" class="secondary" type="button">Cancelar</button><button class="delete-user" type="submit">Eliminar usuario</button></div>
     </form>
   </dialog>
-  <script src="usuarios.js"></script>
+  <script src="usuarios.js?v=20261201-mayusculas"></script>
 </body>
 </html>

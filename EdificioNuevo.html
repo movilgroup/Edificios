@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261130-externos"></script>
+  <script src="auth.js?v=20261201-pie-movil"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Edificio Nuevo</title>
@@ -104,6 +104,8 @@
       gap: 0.4rem;
     }
 
+    .required-marker { color: #d72d32; }
+
     #observaciones-label[hidden],
     #observaciones-edicion-label[hidden] {
       display: none;
@@ -167,7 +169,7 @@
       white-space: nowrap;
     }
     .management-hint { color: #aaa; font-size: calc(0.8rem - var(--desktop-font-reduction, 0px)); margin: 0; padding: 0.2rem 1rem 0.7rem; }
-    .management-options { display: grid; gap: 0.4rem; padding: 0 0.6rem 0.6rem; }
+    .management-options { display: grid; gap: 0.1rem; padding: 0 0.6rem 0.6rem; }
     .management-options label {
       align-items: center;
       border: 1px solid transparent;
@@ -177,8 +179,8 @@
       font-size: calc(0.9rem - var(--desktop-font-reduction, 0px));
       gap: 0.7rem;
       line-height: 1.4;
-      min-height: 2.75rem;
-      padding: 0.65rem;
+      min-height: 2.25rem;
+      padding: 0.35rem 0.65rem;
     }
     .management-options label:hover { background: #292929; }
     .management-options label:has(input:checked) { background: #29382e; border-color: #587d62; }
@@ -188,6 +190,12 @@
       height: 1.1rem;
       margin: 0;
       flex-shrink: 0;
+    }
+    #management-done {
+      display: block;
+      margin: 0 0.6rem 0.6rem auto;
+      min-height: 2.5rem;
+      padding: 0.5rem 1.25rem;
     }
     .management-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     .management-tags:empty { display: none; }
@@ -434,14 +442,25 @@
       display: none;
     }
 
+    .address-fields {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+
+    .address-fields input { min-width: 0; }
+
     .address-map-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 3.5rem;
-      align-items: start;
+      align-items: center;
       gap: 0.75rem;
     }
 
     #open-map {
+      background: transparent;
+      border: 0;
+      color: #d72d32;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -449,6 +468,9 @@
       padding: 0.5rem;
       font-size: calc(1.5rem - var(--desktop-font-reduction, 0px));
     }
+
+    #open-map:hover { color: #ff7b7f; }
+    #open-map:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
     #status {
       min-height: 1.5em;
@@ -744,10 +766,10 @@
         </div>
         <button id="retry-sellers" type="button" hidden>Reintentar cargar vendedores</button>
 
-        <label for="nombre-edificio">Nombre Edificio</label>
+        <label for="nombre-edificio"><span>Nombre Edificio <span class="required-marker" aria-hidden="true">*</span></span></label>
         <input id="nombre-edificio" name="nombreEdificio" type="text" required>
 
-        <label for="tipo-proyecto">Tipo de Proyecto</label>
+        <label for="tipo-proyecto"><span>Tipo de Proyecto <span class="required-marker" aria-hidden="true">*</span></span></label>
         <select id="tipo-proyecto" name="tipoProyecto" required>
           <option value="">Seleccionar tipo de proyecto</option>
           <option value="Edificio premium pendiente de acometimiento">Edificio premium pendiente de acometimiento</option>
@@ -761,30 +783,36 @@
           <option value="Condominio">Condominio</option>
         </select>
 
-        <label for="calle">Calle</label>
-        <input id="calle" name="calle" type="text" autocomplete="street-address" required>
+        <div class="address-fields">
+          <label for="calle">Calle Principal
+            <input id="calle" name="calle" type="text" autocomplete="street-address" required>
+          </label>
+          <label for="altura">Altura
+            <input id="altura" name="altura" type="number" min="0" step="1" inputmode="numeric" placeholder="0" required>
+          </label>
+        </div>
 
-        <label for="altura">Altura</label>
+        <label for="calle-transversal">Calle transversal</label>
         <div class="address-map-row">
-          <input id="altura" name="altura" type="number" min="0" step="1" inputmode="numeric" placeholder="0" required>
+          <input id="calle-transversal" name="calleTransversal" type="text">
           <button id="open-map" type="button" aria-label="Abrir Google Maps" title="Abrir Google Maps"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></button>
         </div>
 
           <input id="google-maps" name="googleMaps" type="hidden">
-        <label for="coordenadas">Coordenadas</label>
+        <label for="coordenadas"><span>Coordenadas <span class="required-marker" aria-hidden="true">*</span></span></label>
         <input id="coordenadas" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="coordinates-hint">
         <p id="coordinates-hint" class="hint">Pegá coordenadas de Google Maps o un Plus Code.</p>
 
-        <label for="torres">Torres</label>
+        <label for="torres"><span>Torres <span class="required-marker" aria-hidden="true">*</span></span></label>
         <input id="torres" name="torres" type="number" min="0" step="1" value="0" required>
 
         <div class="number-fields">
           <label for="pisos">
-            <span>Pisos</span>
+            <span>Pisos <span class="required-marker" aria-hidden="true">*</span></span>
             <input id="pisos" name="pisos" type="number" min="0" step="1" value="0" required>
           </label>
           <label for="deptos">
-            <span>Deptos</span>
+            <span>Deptos <span class="required-marker" aria-hidden="true">*</span></span>
             <input id="deptos" name="deptos" type="number" min="0" step="1" value="0" required>
           </label>
         </div>
@@ -811,7 +839,10 @@
               <option value="">Seleccionar empresa</option>
               <option value="TIGO">TIGO</option>
               <option value="PERSONAL">PERSONAL</option>
-              <option value="TIGO/PERSONAL">TIGO/PERSONAL</option>
+              <option value="CLARO">CLARO</option>
+              <option value="NEO">NEO</option>
+              <option value="COPACO">COPACO</option>
+              <option value="Otros">Otros</option>
             </select>
           </label>
           <label id="competition-promotion-field" for="promocion-competencia" hidden>
@@ -860,6 +891,7 @@
             <label><input type="checkbox" value="No se pudo contactar a nadie">No se pudo contactar a nadie</label>
             <label><input type="checkbox" value="Se solicitó datos de contacto">Se solicitó datos de contacto</label>
           </div>
+          <button id="management-done" type="button">Listo</button>
         </details>
         <div id="management-tags" class="management-tags" aria-live="polite"></div>
         <input id="edit-gestion-realizada" name="gestionRealizada" type="hidden">
@@ -952,7 +984,7 @@
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   <script>
-    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzHtFDWI5XBgmty0WELVJRbpJ48wifzsoRI4Up8cf073LAnNQYYMhXJLwLwLLR_04UHGA/exec";
+    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlCqg4MiOfnfan5gVIvbSQouPmDf2kpyTKzLhrVHRhldS4LuLhRtMI4yomA2ZYC1v_RQ/exec";
     const form = document.getElementById("building-form");
     const frame = document.querySelector('iframe[name="submit-frame"]');
     const editLoadForm = document.getElementById("edit-load-form");
@@ -1000,6 +1032,10 @@
     }
 
     managementSelect.addEventListener("change", syncManagement);
+    document.getElementById("management-done").addEventListener("click", function () {
+      managementSelect.open = false;
+      managementSelect.querySelector("summary").focus();
+    });
     const editFechaProximaVisita = document.getElementById("edit-fecha-proxima-visita");
     const editVisitDatePicker = document.getElementById("edit-visit-date-picker");
 
@@ -1167,11 +1203,22 @@
       summary.querySelector(".summary").append(term, description);
     }
 
+    function setContactLegend(legend, index) {
+      legend.textContent = "Contacto " + index;
+      if (index === 1) {
+        const marker = document.createElement("span");
+        marker.className = "required-marker";
+        marker.setAttribute("aria-hidden", "true");
+        marker.textContent = "*";
+        legend.append(" ", marker);
+      }
+    }
+
     function createContactCard(index) {
       const card = document.createElement("fieldset");
       card.className = "contact-card";
       const legend = document.createElement("legend");
-      legend.textContent = "Contacto " + index;
+      setContactLegend(legend, index);
       card.append(legend);
 
       const fields = document.createElement("div");
@@ -1242,7 +1289,7 @@
     function renumberContacts() {
       Array.from(contactsContainer.querySelectorAll(".contact-card")).forEach(function (card, index) {
         const contactNumber = index + 1;
-        card.querySelector("legend").textContent = "Contacto " + contactNumber;
+        setContactLegend(card.querySelector("legend"), contactNumber);
         card.querySelectorAll("[data-contact-field]").forEach(function (field) {
           const fieldId = "contact-" + contactNumber + "-" + field.dataset.contactField;
           field.id = fieldId;
@@ -1342,7 +1389,7 @@
       heading.append(name, address);
       summary.append(heading);
       const sections = [
-        ["Datos generales", [["Vendedor", "vendedor"], ["Tipo de Proyecto", "tipoProyecto"], ["Coordenadas", "coordenadas"], ["Torres", "torres"], ["Pisos", "pisos"], ["Deptos", "deptos"]]],
+        ["Datos generales", [["Vendedor", "vendedor"], ["Tipo de Proyecto", "tipoProyecto"], ["Calle transversal", "calleTransversal"], ["Coordenadas", "coordenadas"], ["Torres", "torres"], ["Pisos", "pisos"], ["Deptos", "deptos"]]],
         ["Contactos", [["Nombre y Apellido", "administrador"], ["Cargo", "cargo"], ["Telefono", "telefono"], ["Correo", "correo"]]],
         ["Competencia", [["¿Presencia de la competencia?", "presenciaCompetencia"], ["Empresa", "empresa"], ["Promoción de la competencia", "promocionCompetencia"]]],
         ["Observaciones", [["Venta fuera de zona", "ventaFueraZona"], ["Detalle", "observaciones"]]]

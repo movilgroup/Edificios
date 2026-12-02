@@ -39,6 +39,7 @@ const valid = {
   action: "registrarRelevamiento", sessionToken: "terrain", vendedor: "Vendedor falsificado",
   nombreApellido: "Cliente de prueba", empresaActual: "TIGO", tipoServicio: "Internet/TV",
   pagoMensual: "150000", contacto: "0981000000", direccion: "Dirección de prueba",
+  ciudad: "Asunción", latitud: "-25.3", longitud: "-57.6",
   interesCliente: "4", observacionesReclamos: "=NO_EJECUTAR()"
 };
 function request(changes = {}) { return api.doPost({ parameter: { ...valid, ...changes } }); }
@@ -55,7 +56,7 @@ assert.equal(rows[2][1], "Vendedor elegido", "Supervisor saves the selected exte
 assert.equal(request({ sessionToken: "supervisor", vendedor: "" }).success, false, "Supervisor must select a seller");
 assert.equal(request({ sessionToken: "supervisor", vendedor: "Inventado" }).success, false, "Supervisor cannot submit an unknown seller");
 assert.equal(request({ tipoServicio: "Internet/TV\nLinea Movil" }).success, true);
-assert.equal(rows[3][4], "Internet/TV\nLinea Movil", "Both selected services are saved in the same cell");
+assert.equal(rows[3][4], "intenet,linea movil", "Both selected services are saved comma-separated in the same cell");
 assert.equal(request({ estadoPago: "Sin informar", pagoMensual: "" }).success, true);
 assert.equal(rows[4][5], "Sin informar", "Unknown payment is saved explicitly without inventing an amount");
 assert.equal(request({ estadoPago: "Sin informar", pagoMensual: "150000" }).success, true);
@@ -67,7 +68,9 @@ for (const changes of [
   { tipoServicio: "" }, { tipoServicio: "Internet/TV\nOtro" }, { tipoServicio: "Internet/TV\nInternet/TV" },
   { pagoMensual: "" }, { pagoMensual: "-1" }, { pagoMensual: "Infinity" }, { pagoMensual: "1.5" },
   { estadoPago: "Desconocido" }, { estadoPago: "Sabe plan", pagoMensual: "" },
-  { contacto: "abcdefg" }, { contacto: "1-----" }, { direccion: "" },
+  { contacto: "abcdefg" }, { contacto: "1-----" },
+  { ciudad: "Otra" }, { latitud: "" }, { longitud: "" }, { latitud: "91" }, { longitud: "-181" },
+  { latitud: "NaN" }, { longitud: "Infinity" },
   { interesCliente: "" }, { interesCliente: "0" }, { interesCliente: "6" }
 ]) assert.equal(request(changes).success, false, JSON.stringify(changes));
 assert.equal(reads, 6, "Invalid input does not open or write the spreadsheet");
@@ -78,4 +81,32 @@ rows[0][0] = "Unexpected schema";
 assert.equal(request().success, false, "Unexpected headers are never overwritten");
 assert.equal(rows.length, 7);
 assert.equal(released, 7, "Locks are released after successful and failed writes");
+rows = [];
+assert.equal(request({ poseeDeudaClaro: "Si", ciDeuda: "01234567", montoDeuda: "1500000" }).success, true);
+assert.deepEqual(rows[1].slice(10, 13), ["Si", "'01234567", 1500000], "Debt saves CI as literal text and amount as an integer");
+assert.deepEqual(rows[1].slice(13, 16), ["Asunción", -25.3, -57.6], "City and numeric coordinates are saved");
+assert.equal(formats.at(-1).format, "#,##0", "Debt amount is displayed without decimals");
+for (const changes of [
+  { ciDeuda: "12345" }, { ciDeuda: "123456789" }, { ciDeuda: "12345a" },
+  { montoDeuda: "" }, { montoDeuda: "-1" }, { montoDeuda: "1.5" }, { montoDeuda: "9007199254740992" },
+  { poseeDeudaClaro: "Otro" }
+]) assert.equal(request({ poseeDeudaClaro: "Si", ciDeuda: "123456", montoDeuda: "1000", ...changes }).success, false);
+assert.equal(request({ poseeDeudaClaro: "No", ciDeuda: "123456", montoDeuda: "1000" }).success, true);
+assert.deepEqual(rows.at(-1).slice(10, 13), ["No", "", ""], "No debt discards stale CI and amount");
+assert.equal(request({ direccion: "", contacto: "", ciudad: "Capiatá", latitud: "0", longitud: "0" }).success, true);
+assert.deepEqual(rows.at(-1).slice(6, 8), ["", ""], "Contact and address are optional");
+assert.deepEqual(rows.at(-1).slice(13, 16), ["Capiatá", 0, 0], "Zero is a valid coordinate");
+assert.equal(request({ ciudad: "Fernando de la Mora" }).success, true);
+rows[0] = rows[0].slice(0, 10);
+assert.equal(request().success, true, "Legacy headers gain debt columns without moving existing data");
+assert.deepEqual(rows[0].slice(10), ["POSEE DEUDA EN CLARO", "CI DEUDA", "MONTO DEUDA", "CIUDAD", "LATITUD", "LONGITUD", "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"]);
+assert.equal(request({ coordenadas: "6G8J+R9 Asunción", latitud: "", longitud: "", altura: "123", calleTransversal: "Secundaria" }).success, true);
+assert.deepEqual(rows.at(-1).slice(14), ["", "", "123", "Secundaria", "6G8J+R9 Asunción"], "Plus Codes and new address fields survive saving");
+assert.equal(request({ coordenadas: "8FVC9G8F+6X", altura: "0" }).success, true);
+assert.equal(rows.at(-1).at(-1), "8FVC9G8F+6X");
+assert.equal(request({ coordenadas: "https://www.google.com/maps/@-25.3,-57.6,16z" }).success, true);
+assert.deepEqual(rows.at(-1).slice(14, 16), [-25.3, -57.6]);
+for (const coordenadas of ["6G8J+R9", "91, -57.6", "texto"]) assert.equal(request({ coordenadas }).success, false);
+assert.equal(request({ altura: "-1" }).success, false);
+assert.equal(request({ altura: "1.5" }).success, false);
 console.log("Survey registration, validation and authorization checks passed.");

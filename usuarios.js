@@ -19,14 +19,28 @@
     if (message) usernameInput.setAttribute("aria-invalid", "true");
     else usernameInput.removeAttribute("aria-invalid");
   }
-  usernameInput.addEventListener("input", function () {
+  function normalizeUsername() {
     const start = usernameInput.selectionStart;
     const end = usernameInput.selectionEnd;
-    usernameInput.value = usernameInput.value.toUpperCase();
-    usernameInput.setSelectionRange(start, end);
+    const direction = usernameInput.selectionDirection;
+    const value = usernameInput.value;
+    usernameInput.value = value.toUpperCase();
+    if (start !== null && end !== null) {
+      usernameInput.setSelectionRange(value.slice(0, start).toUpperCase().length, value.slice(0, end).toUpperCase().length, direction);
+    }
+  }
+  usernameInput.addEventListener("input", function () {
+    normalizeUsername();
     setUsernameError("");
   });
-  createForm.addEventListener("reset", function () { setUsernameError(""); });
+  usernameInput.addEventListener("change", normalizeUsername);
+  window.addEventListener("pageshow", normalizeUsername);
+  normalizeUsername();
+  createForm.addEventListener("reset", function () {
+    setUsernameError("");
+    createForm.elements.nombres.setCustomValidity("");
+    window.setTimeout(updateRoleColors, 0);
+  });
   const editForm = document.getElementById("edit-user-form");
   const editor = document.getElementById("edit-user-dialog");
   const status = document.getElementById("admin-status");

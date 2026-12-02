@@ -11,7 +11,7 @@
   `;
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
-  const endpoint = "https://script.google.com/macros/s/AKfycbzHtFDWI5XBgmty0WELVJRbpJ48wifzsoRI4Up8cf073LAnNQYYMhXJLwLwLLR_04UHGA/exec";
+  const endpoint = "https://script.google.com/macros/s/AKfycbxlCqg4MiOfnfan5gVIvbSQouPmDf2kpyTKzLhrVHRhldS4LuLhRtMI4yomA2ZYC1v_RQ/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
     comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",
@@ -164,26 +164,25 @@
       document.body.classList.add("desktop-page");
       const footerStyle = document.createElement("style");
       footerStyle.textContent = `
-        @media (min-width: 1024px) {
           body.desktop-page { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
           body.desktop-page > main { display: flex; flex-direction: column; flex: 1 0 auto; width: 100%; min-height: 0; margin: 0 auto; }
           body.desktop-page > main > footer { flex-shrink: 0; margin-top: auto; padding-top: 28px; width: 100%; }
           body.desktop-page > footer { flex-shrink: 0; margin-top: auto; }
-        }
       `;
       document.head.appendChild(footerStyle);
     }
-    if (!isLogin && current && hasRole("Supervisor")) {
+    if (!isLogin && current && (hasRole("Supervisor") || hasRole("Edificios") || hasRole("Externos"))) {
+      const isSupervisor = hasRole("Supervisor");
       const style = document.createElement("style");
       style.textContent = `
         #supervisor-sidebar, #supervisor-session { display: none; }
         #supervisor-menu-toggle { display: none; }
         #supervisor-menu-panel { display: flex; flex-direction: column; flex: 1; gap: 12px; }
         @media (max-width: 1023px) {
-          body.has-supervisor-sidebar { display: flex; flex-direction: column; }
-          body.has-supervisor-sidebar main .logo,
-          body.has-supervisor-sidebar main .session-user-name,
-          body.has-supervisor-sidebar main .session-actions { display: none; }
+          body:is(.has-supervisor-sidebar, .has-mobile-menu) { display: flex; flex-direction: column; }
+          body:is(.has-supervisor-sidebar, .has-mobile-menu) main .logo,
+          body:is(.has-supervisor-sidebar, .has-mobile-menu) main .session-user-name,
+          body:is(.has-supervisor-sidebar, .has-mobile-menu) main .session-actions { display: none; }
           #supervisor-sidebar { order: -2; display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; box-sizing: border-box; width: 100%; padding: 16px; background: #1b1b1b; border-bottom: 1px solid #3c3c3c; }
           #supervisor-sidebar .sidebar-logo { width: 80px; height: auto; margin: 0 auto 0 0; }
           #supervisor-menu-toggle { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 10px; border: 1px solid #666; border-radius: 8px; background: #292929; color: #fff; cursor: pointer; }
@@ -207,7 +206,7 @@
           body.has-supervisor-sidebar main .logo,
           body.has-supervisor-sidebar main .session-user-name,
           body.has-supervisor-sidebar main .session-actions { display: none; }
-          #supervisor-sidebar { box-sizing: border-box; display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 252px; padding: 32px 18px; background: #1b1b1b; border-right: 1px solid #3c3c3c; z-index: 100; overflow-y: auto; }
+          body.has-supervisor-sidebar #supervisor-sidebar { box-sizing: border-box; display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 252px; padding: 32px 18px; background: #1b1b1b; border-right: 1px solid #3c3c3c; z-index: 100; overflow-y: auto; }
           #supervisor-sidebar .sidebar-logo { display: block; width: 120px; height: auto; margin: 0 auto 24px; }
           #supervisor-sidebar nav { display: grid; gap: 10px; width: 100%; }
           #supervisor-sidebar nav a { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; min-height: 50px; padding: 12px 16px; border-radius: 10px; background: transparent; color: #eee; font: calc(16px - var(--desktop-font-reduction, 0px)) Arial, sans-serif; text-decoration: none; text-align: left; }
@@ -216,7 +215,7 @@
           #supervisor-sidebar nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
           #supervisor-sidebar nav a { gap: 10px; }
           #supervisor-sidebar .sidebar-icon { width: 20px; height: 20px; flex-shrink: 0; }
-          #supervisor-session { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; top: 24px; right: 32px; max-width: calc(100% - 300px); text-align: right; font-family: Arial, sans-serif; }
+          body.has-supervisor-sidebar #supervisor-session { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; top: 24px; right: 32px; max-width: calc(100% - 300px); text-align: right; font-family: Arial, sans-serif; }
           #supervisor-session p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
           #supervisor-session .profile-name { color: #ef4444; font-size: calc(17px - var(--desktop-font-reduction, 0px)); font-weight: 600; max-width: 320px; }
           #supervisor-session .profile-role { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
@@ -234,7 +233,7 @@
       sidebarLogo.src = "https://i.postimg.cc/prB8Q5s6/logo-claro.png";
       sidebarLogo.alt = "Claro";
       const nav = document.createElement("nav");
-      nav.setAttribute("aria-label", "Menú de Supervisor");
+      nav.setAttribute("aria-label", "Menú de " + (isSupervisor ? "Supervisor" : hasRole("Edificios") ? "Edificios" : "Externos"));
       const page = window.location.pathname.split("/").pop().toLowerCase();
       const requestedModule = new URLSearchParams(window.location.search).get("modulo");
       const module = ["terreno", "terrero"].includes(requestedModule) ? "externos" : requestedModule;
@@ -242,17 +241,28 @@
         : ["consulta.html", "edificionuevo.html"].includes(page) ? "edificios"
         : ["relevamientos.html", "consultaterreno.html", "accionescomerciales.html"].includes(page) ? "externos"
         : ["edificios", "externos"].includes(module) ? module : "inicio";
-      [
+      const navigationItems = isSupervisor ? [
         ["inicio", "Inicio", "index.html"],
         ["edificios", "Edificios", "index.html?modulo=edificios"],
         ["externos", "Externos", "index.html?modulo=externos"],
         ["usuarios", "Administrar usuarios", "Usuarios.html"]
-      ].forEach(function (item) {
+      ] : hasRole("Edificios") ? [
+        ["inicio", "Inicio", "index.html"],
+        ["buscar", "Consulta / Visita", "Consulta.html"],
+        ["nuevo", "Edificio Nuevo", "EdificioNuevo.html"]
+      ] : [
+        ["inicio", "Inicio", "index.html"],
+        ["buscar", "Consulta", "ConsultaTerreno.html"],
+        ["nuevo", "Relevamiento", "Relevamientos.html"],
+        ["comercial", "Acciones Comerciales", "AccionesComerciales.html"]
+      ];
+      navigationItems.forEach(function (item) {
         const link = document.createElement("a");
         link.href = item[2];
         link.textContent = item[1];
         if (menuIcons[item[0]]) link.prepend(createMenuIcon(item[0], "sidebar-icon"));
-        if (active === item[0]) link.setAttribute("aria-current", "page");
+        if (isSupervisor ? active === item[0] : page === item[2].toLowerCase() ||
+            (item[0] === "inicio" && (!page || page === "index.html"))) link.setAttribute("aria-current", "page");
         nav.appendChild(link);
       });
       const menuToggle = document.createElement("button");
@@ -312,7 +322,7 @@
       profile.append(profileName, profileRole);
       menuPanel.appendChild(logout);
       document.body.prepend(profile);
-      document.body.classList.add("has-supervisor-sidebar");
+      document.body.classList.add(isSupervisor ? "has-supervisor-sidebar" : "has-mobile-menu");
     }
     const logo = document.querySelector("main .logo");
     if (!isLogin && current && logo) {

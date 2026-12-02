@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261130-externos"></script>
+  <script src="auth.js?v=20261201-pie-movil"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
@@ -33,6 +33,40 @@
         <input id="survey-customer" name="nombreApellido" type="text" autocomplete="name" required>
       </div>
       <div class="survey-field">
+        <label for="survey-city">Ciudad <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="survey-city" name="ciudad" required>
+          <option value="">Seleccionar ciudad</option>
+          <option value="Asunción">Asunción</option>
+          <option value="Fernando de la Mora">Fernando de la Mora</option>
+          <option value="Capiatá">Capiatá</option>
+        </select>
+      </div>
+      <div class="survey-field">
+        <label for="survey-coordinates">Coordenadas <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
+        <small id="survey-coordinates-hint">Pegá coordenadas de Google Maps o un Plus Code. Los códigos cortos deben incluir la localidad.</small>
+        <input id="survey-latitude" name="latitud" type="hidden">
+        <input id="survey-longitude" name="longitud" type="hidden">
+      </div>
+      <div class="survey-address-row">
+        <div class="survey-field">
+          <label for="survey-address">Calle Principal</label>
+          <input id="survey-address" name="direccion" type="text" autocomplete="street-address">
+        </div>
+        <div class="survey-field">
+          <label for="survey-height">Altura</label>
+          <input id="survey-height" name="altura" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+        </div>
+      </div>
+      <div class="survey-field">
+        <label for="survey-cross-street">Calle transversal</label>
+        <input id="survey-cross-street" name="calleTransversal" type="text">
+      </div>
+      <div class="survey-field">
+        <label for="survey-contact">Contacto</label>
+        <input id="survey-contact" name="contacto" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981123456 o +595981123456.">
+      </div>
+      <div class="survey-field">
         <label for="survey-company">Empresa Actual <span class="survey-required" aria-hidden="true">*</span></label>
         <select id="survey-company" name="empresaActual" required>
           <option value="">Seleccionar empresa</option>
@@ -60,16 +94,28 @@
         </select>
         <div id="survey-payment-details" class="survey-field" hidden>
           <label for="survey-monthly-payment">Importe mensual (Gs.) <span class="survey-required" aria-hidden="true">*</span></label>
-          <input id="survey-monthly-payment" name="pagoMensual" type="number" inputmode="numeric" min="0" step="1" disabled>
+          <input id="survey-monthly-payment" type="text" inputmode="numeric" placeholder="0" disabled>
+          <input id="survey-monthly-payment-value" name="pagoMensual" type="hidden" disabled>
         </div>
       </div>
       <div class="survey-field">
-        <label for="survey-contact">Contacto <span class="survey-required" aria-hidden="true">*</span></label>
-        <input id="survey-contact" name="contacto" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981123456 o +595981123456." required>
+        <label for="survey-debt">¿Posee deuda en Claro? <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="survey-debt" name="poseeDeudaClaro" required aria-controls="survey-debt-details">
+          <option value="">Seleccionar opción</option>
+          <option value="Si">Sí</option>
+          <option value="No">No</option>
+        </select>
       </div>
-      <div class="survey-field">
-        <label for="survey-address">Dirección <span class="survey-required" aria-hidden="true">*</span></label>
-        <input id="survey-address" name="direccion" type="text" autocomplete="street-address" required>
+      <div id="survey-debt-details" class="survey-debt-details" hidden>
+        <div class="survey-field">
+          <label for="survey-debt-ci">CI <span class="survey-required" aria-hidden="true">*</span></label>
+          <input id="survey-debt-ci" name="ciDeuda" type="text" inputmode="numeric" minlength="6" maxlength="8" pattern="[0-9]{6,8}" title="Ingresá entre 6 y 8 números." disabled>
+        </div>
+        <div class="survey-field">
+          <label for="survey-debt-amount">Monto deuda (Gs.) <span class="survey-required" aria-hidden="true">*</span></label>
+          <input id="survey-debt-amount" type="text" inputmode="numeric" placeholder="0" disabled>
+          <input id="survey-debt-amount-value" name="montoDeuda" type="hidden" disabled>
+        </div>
       </div>
       <fieldset class="survey-interest">
         <legend>Interés del Cliente <span class="survey-required" aria-hidden="true">*</span></legend>
@@ -105,6 +151,6 @@
   </footer>
   </main>
   <script src="terreno-formularios-loader.js"></script>
-  <script src="relevamientos.js?v=20261130-vendedores"></script>
+  <script src="relevamientos.js?v=20261202-direccion-plus"></script>
 </body>
 </html>

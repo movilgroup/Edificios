@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261130-externos"></script>
+  <script src="auth.js?v=20261201-pie-movil"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -355,7 +355,7 @@
       letter-spacing: 0.08em;
       margin: 0 0 1rem;
       text-align: left;
-      text-transform: uppercase;
+      text-transform: none;
     }
     #tracking-confirmation-building { border-bottom: 1px solid #444; font-size: calc(1.6rem - var(--desktop-font-reduction, 0px)); font-weight: 600; margin: 0; padding-bottom: 1.25rem; }
     #tracking-changes { display: grid; gap: 0.4rem; margin: 1rem 0; overflow-wrap: anywhere; }
@@ -389,7 +389,7 @@
       font-size: calc(0.85rem - var(--desktop-font-reduction, 0px));
       font-weight: 400;
       letter-spacing: 0.08em;
-      text-transform: uppercase;
+      text-transform: none;
       margin: 0 0 1rem;
     }
 
@@ -679,42 +679,42 @@
 
       <fieldset id="consultation-details" disabled hidden>
         <legend id="tracking-building-name">Edificio</legend>
-        <label for="nota-autorizacion">NOTA DE AUTORIZACIÓN</label>
+        <label for="nota-autorizacion">Nota de autorización</label>
         <select id="nota-autorizacion" name="notaAutorizacion" data-follow-up required>
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
 
-        <label for="relevamiento-tecnica">RELEVAMIENTO TÉCNICA</label>
+        <label for="relevamiento-tecnica">Relevamiento técnica</label>
         <select id="relevamiento-tecnica" name="relevamientoTecnica" data-follow-up required>
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
 
-        <label for="instalacion-caja">INSTALACIÓN DE CAJA</label>
+        <label for="instalacion-caja">Instalación de caja</label>
         <select id="instalacion-caja" name="instalacionCaja" data-follow-up required>
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
 
-        <label for="permisos-acciones">PERMISOS ACCIONES</label>
+        <label for="permisos-acciones">Permisos acciones</label>
         <select id="permisos-acciones" name="permisosAcciones" data-follow-up required>
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
 
-        <label for="acciones-comerciales">ACCIONES COMERCIALES</label>
+        <label for="acciones-comerciales">Acciones comerciales</label>
         <select id="acciones-comerciales" name="accionesComerciales" data-follow-up required>
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
 
-        <label for="ventas">VENTAS</label>
+        <label for="ventas">Ventas</label>
         <select id="ventas" name="ventas" data-follow-up required>
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
@@ -762,7 +762,7 @@
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   <script>
-    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzHtFDWI5XBgmty0WELVJRbpJ48wifzsoRI4Up8cf073LAnNQYYMhXJLwLwLLR_04UHGA/exec";
+    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlCqg4MiOfnfan5gVIvbSQouPmDf2kpyTKzLhrVHRhldS4LuLhRtMI4yomA2ZYC1v_RQ/exec";
     const buildingSearchMenu = document.getElementById("building-search-menu");
     const searchForm = document.getElementById("building-search-form");
     const searchFrame = document.querySelector('iframe[name="search-response"]');

@@ -27,7 +27,7 @@ const api = new Function('SpreadsheetApp', 'LockService', source + `
   createUniqueId = () => 7;
   submitResponse = (success, message) => ({success, message});
   return {getBuildingData, saveEdificioNuevo, ensureSheetSchema, HEADERS,
-    HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
+    HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
 `)(
   { openById: () => spreadsheet },
   { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) }
@@ -37,24 +37,35 @@ currentHeaders = api.HEADERS_WITHOUT_OUT_OF_ZONE.slice();
 const originalHeaders = currentHeaders.slice();
 api.ensureSheetSchema(spreadsheet);
 assert.deepEqual(currentHeaders, api.HEADERS);
-assert.deepEqual(currentHeaders.slice(0, -1), originalHeaders);
+assert.deepEqual(currentHeaders.slice(0, originalHeaders.length), originalHeaders);
 api.ensureSheetSchema(spreadsheet);
 assert.deepEqual(currentHeaders, api.HEADERS, 'Schema migration is idempotent');
 currentHeaders = api.HEADERS_WITHOUT_EDIT_OBSERVATIONS.slice();
 api.ensureSheetSchema(spreadsheet);
 assert.deepEqual(currentHeaders, api.HEADERS, 'Earlier schema receives both missing columns');
+currentHeaders = api.HEADERS_WITHOUT_CROSS_STREET.slice();
+api.ensureSheetSchema(spreadsheet);
+assert.deepEqual(currentHeaders, api.HEADERS, 'Cross street is appended without shifting existing columns');
 
 const parameters = { vendedor: 'Test', nombreEdificio: 'Prueba', tipoProyecto: api.PROJECT_TYPES[0], calle: 'Calle', altura: '100', torres: '0', pisos: '0', deptos: '0', presenciaCompetencia: 'No' };
 assert.equal(api.getBuildingData(parameters).ventaFueraZona, 'No');
+assert.equal(api.getBuildingData(parameters).calleTransversal, '');
 for (const value of ['No', 'Si']) {
-  const response = api.saveEdificioNuevo({ ...parameters, ventaFueraZona: value });
+  const response = api.saveEdificioNuevo({ ...parameters, ventaFueraZona: value, calleTransversal: '  Calle secundaria  ' });
   assert.equal(response.success, true, response.message);
   const row = saved.at(-1);
   assert.equal(row.length, api.HEADERS.length, 'Saved row follows the expanded schema');
   assert.equal(row[api.HEADERS.indexOf('VENTA FUERA DE ZONA')], value);
+  assert.equal(row[api.HEADERS.indexOf('CALLE TRANSVERSAL')], 'Calle secundaria');
   assert.equal(row[api.HEADERS.indexOf('ID')], 7, 'Existing column positions remain correct');
 }
 const count = saved.length;
 assert.equal(api.saveEdificioNuevo({ ...parameters, ventaFueraZona: 'invalid' }).success, false);
 assert.equal(saved.length, count, 'Invalid values are not saved');
+for (const empresa of ['TIGO', 'PERSONAL', 'CLARO', 'NEO', 'COPACO', 'Otros']) {
+  const response = api.saveEdificioNuevo({ ...parameters, presenciaCompetencia: 'Si', empresa, promocionCompetencia: 'Sin bonificación' });
+  assert.equal(response.success, true, empresa + ': ' + response.message);
+  assert.equal(saved.at(-1)[api.HEADERS.indexOf('EMPRESA')], empresa);
+}
+assert.equal(api.saveEdificioNuevo({ ...parameters, presenciaCompetencia: 'Si', empresa: 'Inventada', promocionCompetencia: 'Sin bonificación' }).success, false);
 console.log('Out-of-zone defaults, registration and schema migration checks passed.');

@@ -23,6 +23,42 @@
   let sellersLoading = false;
   let sellersTimeout;
   let sellersRequest;
+  const coordinatesInput = document.getElementById("survey-coordinates");
+  const latitudeInput = document.getElementById("survey-latitude");
+  const longitudeInput = document.getElementById("survey-longitude");
+  function parsePlusCode(value) {
+    const match = String(value || "").trim().match(/^((?:[23456789CFGHJMPQRVWX]{2}){1,4})\+([23456789CFGHJMPQRVWX]{2,7})(?:\s+(.+))?$/i);
+    if (!match) return "";
+    const code = match[1].toUpperCase();
+    const locality = String(match[3] || "").trim();
+    if (code.length < 8 && !locality) return "";
+    const alphabet = "23456789CFGHJMPQRVWX";
+    if (code.length === 8 && (alphabet.indexOf(code[0]) > 8 || alphabet.indexOf(code[1]) > 17)) return "";
+    return code + "+" + match[2].toUpperCase() + (locality ? " " + locality : "");
+  }
+  function syncCoordinates() {
+    if (!coordinatesInput) return;
+    const value = coordinatesInput.value.trim();
+    const plusCode = parsePlusCode(value);
+    const match = [
+      value.match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/),
+      value.match(/@([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)/),
+      value.match(/!3d([+-]?\d+(?:\.\d+)?)!4d([+-]?\d+(?:\.\d+)?)/i),
+      value.match(/[?&](?:q|query|ll)=([+-]?\d+(?:\.\d+)?)(?:,|%2c)([+-]?\d+(?:\.\d+)?)/i)
+    ].find(Boolean);
+    const latitude = match ? Number(match[1]) : NaN;
+    const longitude = match ? Number(match[2]) : NaN;
+    const valid = Number.isFinite(latitude) && Number.isFinite(longitude) &&
+      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    coordinatesInput.setCustomValidity(!value || valid || plusCode ? "" : "Pegá latitud, longitud o un Plus Code válido. Los códigos cortos deben incluir la localidad.");
+    latitudeInput.value = valid ? String(latitude) : "";
+    longitudeInput.value = valid ? String(longitude) : "";
+  }
+  if (coordinatesInput) {
+    coordinatesInput.addEventListener("input", syncCoordinates);
+    coordinatesInput.addEventListener("change", syncCoordinates);
+  }
+  syncCoordinates();
   const serviceOptions = Array.from(form.querySelectorAll("[data-service]"));
   const serviceInput = document.getElementById("survey-service");
   function syncServices() {
@@ -35,28 +71,75 @@
   syncServices();
   const paymentStatus = isCommercial ? null : document.getElementById("survey-payment-status");
   const paymentInput = isCommercial ? null : document.getElementById("survey-monthly-payment");
+  const paymentValue = isCommercial ? null : document.getElementById("survey-monthly-payment-value");
   const paymentDetails = isCommercial ? null : document.getElementById("survey-payment-details");
   function syncPayment() {
     if (!paymentStatus) return;
     const knowsPlan = paymentStatus.value === "Sabe plan";
     paymentDetails.hidden = !knowsPlan;
     paymentInput.disabled = !knowsPlan;
+    paymentValue.disabled = !knowsPlan;
     paymentInput.required = knowsPlan;
-    if (!knowsPlan) paymentInput.value = "";
+    if (!knowsPlan) { paymentInput.value = ""; paymentValue.value = ""; }
+    else formatCurrency(paymentInput, paymentValue);
   }
+  function formatCurrency(input, rawInput) {
+    const start = input.selectionStart;
+    const digitsBeforeCursor = start === null ? null : input.value.slice(0, start).replace(/\D/g, "").length;
+    rawInput.value = input.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    input.value = rawInput.value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    if (digitsBeforeCursor !== null) {
+      let cursor = 0, digits = 0;
+      while (cursor < input.value.length && digits < digitsBeforeCursor) {
+        if (/\d/.test(input.value[cursor])) digits += 1;
+        cursor += 1;
+      }
+      input.setSelectionRange(cursor, cursor);
+    }
+  }
+  if (paymentInput) paymentInput.addEventListener("input", function () { formatCurrency(paymentInput, paymentValue); });
   if (paymentStatus) paymentStatus.addEventListener("change", syncPayment);
   syncPayment();
+  const debtStatus = isCommercial ? null : document.getElementById("survey-debt");
+  const debtDetails = isCommercial ? null : document.getElementById("survey-debt-details");
+  const debtCI = isCommercial ? null : document.getElementById("survey-debt-ci");
+  const debtAmount = isCommercial ? null : document.getElementById("survey-debt-amount");
+  const debtAmountValue = isCommercial ? null : document.getElementById("survey-debt-amount-value");
+  function syncDebt() {
+    if (!debtStatus) return;
+    const hasDebt = debtStatus.value === "Si";
+    debtDetails.hidden = !hasDebt;
+    [debtCI, debtAmount, debtAmountValue].forEach(function (input) {
+      input.disabled = !hasDebt;
+      if (!hasDebt) input.value = "";
+    });
+    debtCI.required = hasDebt;
+    debtAmount.required = hasDebt;
+  }
+  function formatDebtAmount() {
+    formatCurrency(debtAmount, debtAmountValue);
+  }
+  if (debtStatus) {
+    debtStatus.addEventListener("change", syncDebt);
+    debtCI.addEventListener("input", function () { debtCI.value = debtCI.value.replace(/\D/g, ""); });
+    debtAmount.addEventListener("input", formatDebtAmount);
+  }
+  syncDebt();
   const planStatus = isCommercial ? document.getElementById("commercial-remembers-plan") : null;
   const planInput = isCommercial ? document.getElementById("commercial-plan") : null;
+  const planValue = isCommercial ? document.getElementById("commercial-plan-value") : null;
   const planDetails = isCommercial ? document.getElementById("commercial-plan-details") : null;
   function syncPlan() {
     if (!planStatus) return;
     const remembersPlan = planStatus.value === "Si";
     planDetails.hidden = !remembersPlan;
     planInput.disabled = !remembersPlan;
+    planValue.disabled = !remembersPlan;
     planInput.required = remembersPlan;
-    if (!remembersPlan) planInput.value = "";
+    if (!remembersPlan) { planInput.value = ""; planValue.value = ""; }
+    else formatCurrency(planInput, planValue);
   }
+  if (planInput) planInput.addEventListener("input", function () { formatCurrency(planInput, planValue); });
   if (planStatus) planStatus.addEventListener("change", syncPlan);
   syncPlan();
 
@@ -142,9 +225,12 @@
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
+    syncCoordinates();
     syncServices();
     syncPayment();
     syncPlan();
+    syncDebt();
+    if (debtStatus && debtStatus.value === "Si") formatDebtAmount();
     if (pending || !sellersReady || !form.reportValidity()) return;
     if (!seller.value) {
       status.hidden = false;
@@ -218,10 +304,12 @@
 
   form.addEventListener("reset", function (event) {
     if (pending) { event.preventDefault(); return; }
-    if (serviceOptions.length || paymentStatus || planStatus || canChooseSeller) window.setTimeout(function () {
+    if (serviceOptions.length || paymentStatus || planStatus || debtStatus || canChooseSeller) window.setTimeout(function () {
       syncServices();
+      syncCoordinates();
       syncPayment();
       syncPlan();
+      syncDebt();
       updateSellerStyle();
     }, 0);
     status.hidden = true;

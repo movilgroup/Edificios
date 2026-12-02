@@ -83,9 +83,13 @@ const HEADERS = [
   "ID",
   MANAGEMENT_HEADER,
   EDIT_OBSERVATIONS_HEADER,
-  "VENTA FUERA DE ZONA"
+  "VENTA FUERA DE ZONA",
+  "CALLE TRANSVERSAL"
 ];
-const HEADERS_WITHOUT_OUT_OF_ZONE = HEADERS.filter(function (header) {
+const HEADERS_WITHOUT_CROSS_STREET = HEADERS.filter(function (header) {
+  return header !== "CALLE TRANSVERSAL";
+});
+const HEADERS_WITHOUT_OUT_OF_ZONE = HEADERS_WITHOUT_CROSS_STREET.filter(function (header) {
   return header !== "VENTA FUERA DE ZONA";
 });
 const HEADERS_WITHOUT_EDIT_OBSERVATIONS = HEADERS_WITHOUT_OUT_OF_ZONE.filter(function (header) {
@@ -201,6 +205,7 @@ function doPost(event) {
     return saveCommercialAction(parameters);
   }
   if (parameters.action === "listarRelevamientos") return listTerrainSurveys(parameters);
+  if (parameters.action === "buscarRelevamientos") return searchTerrainSurveys(parameters);
   if (!hasBuildingRole(parameters.sessionToken)) {
     return submitResponse(false, "Tu rol no tiene acceso a las opciones de Edificios.", "auth-forbidden");
   }
@@ -227,6 +232,21 @@ function externalSellerForRecord_(actor, parameters) {
   return selected;
 }
 
+function externalLocation_(parameters) {
+  const raw = String(parameters.coordenadas || "").trim();
+  const coordinates = parseCoordinatePair(raw || (String(parameters.latitud || "").trim() + "," + String(parameters.longitud || "").trim()));
+  const validPair = Number.isFinite(coordinates.latitud) && Number.isFinite(coordinates.longitud);
+  const height = String(parameters.altura || "").trim();
+  return {
+    valid: Boolean(coordinates.plusCode || validPair) && (!height || /^\d+$/.test(height)),
+    latitude: validPair ? coordinates.latitud : "",
+    longitude: validPair ? coordinates.longitud : "",
+    coordinates: coordinates.plusCode || (validPair ? coordinates.latitud + ", " + coordinates.longitud : ""),
+    height: height,
+    crossStreet: String(parameters.calleTransversal || "").trim()
+  };
+}
+
 function saveCommercialAction(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
   if (!actor || !(normalizeUserRole_(actor.rol) === "Externos" || hasSupervisorRole_(actor.rol))) {
@@ -243,17 +263,26 @@ function saveCommercialAction(parameters) {
   const contact = text("contacto");
   const company = text("empresaActual");
   const remembersPlan = text("recuerdaPlan");
-  const plan = remembersPlan === "No" ? "" : text("planActual");
-  if (!seller || !customer || !address ||
+  const planText = remembersPlan === "No" ? "" : text("planActual");
+  const plan = planText ? Number(planText) : "";
+  const city = text("ciudad");
+  const location = externalLocation_(parameters);
+  const latitude = location.latitude;
+  const longitude = location.longitude;
+  if (!seller || !customer ||
+      !["Asunción", "Fernando de la Mora", "Capiatá"].includes(city) ||
+      !location.valid ||
       !["Rojas", "Carlos", "Yadira"].includes(supervisor) ||
       !["Casa", "Edificio"].includes(home) ||
-      (remembersPlan && !["Si", "No"].includes(remembersPlan)) || (remembersPlan === "Si" && !plan) ||
+      (remembersPlan && !["Si", "No"].includes(remembersPlan)) || (remembersPlan === "Si" && !planText) ||
+      (planText && (!/^[0-9]+$/.test(planText) || !Number.isSafeInteger(plan) || plan < 0)) ||
       !["TIGO", "PERSONAL", "CLARO", "NEO", "COPACO", "Otros"].includes(company) ||
-      !/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) || contact.replace(/\D/g, "").length < 6) {
+      (contact && (!/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) || contact.replace(/\D/g, "").length < 6))) {
     return submitResponse(false, "Completá los campos requeridos con datos válidos.", "commercial-submit");
   }
   const headers = ["FECHA", "VENDEDOR", "SUPERVISOR", "NOMBRE Y APELLIDO", "TIPO DE VIVIENDA",
-    "DOMICILIO", "CONTACTO", "EMPRESA ACTUAL", "PLAN ACTUAL", "OBSERVACIONES"];
+    "DOMICILIO", "CONTACTO", "EMPRESA ACTUAL", "PLAN ACTUAL", "OBSERVACIONES", "CIUDAD", "LATITUD", "LONGITUD",
+    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"];
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(30000);
@@ -264,15 +293,21 @@ function saveCommercialAction(parameters) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     } else {
       const currentHeaders = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-      if (!sameHeaders(currentHeaders, headers)) throw new Error("Los encabezados de Acciones Comerciales no coinciden.");
+      if (!sameHeaders(currentHeaders.slice(0, 10), headers.slice(0, 10)) ||
+          currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; })) {
+        throw new Error("Los encabezados de Acciones Comerciales no coinciden.");
+      }
+      sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
     sheet.getRange(row, 1, 1, headers.length).setValues([[
       new Date(), safeSheetText(seller), supervisor, safeSheetText(customer), home,
-      safeSheetText(address), userSheetText_(contact), company,
-      safeSheetText(plan), safeSheetText(text("observaciones"))
+      safeSheetText(address), contact ? userSheetText_(contact) : "", company,
+      plan, safeSheetText(text("observaciones")), city, latitude, longitude,
+      safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates)
     ]]);
+    sheet.getRange(row, 9).setNumberFormat("#,##0");
     return submitResponse(true, "Acción comercial registrada correctamente.", "commercial-submit");
   } catch (error) {
     console.error(error);
@@ -294,25 +329,40 @@ function saveTerrainSurvey(parameters) {
   const customer = text("nombreApellido");
   const company = text("empresaActual");
   const services = text("tipoServicio").split(/\r?\n/).map(function (value) { return value.trim(); }).filter(Boolean);
-  const service = services.join("\n");
+  const service = services.length === 2 ? "intenet,linea movil" : services.join("\n");
   const paymentText = text("pagoMensual");
   const paymentStatus = text("estadoPago") || "Sabe plan";
   const payment = paymentStatus === "Sin informar" ? "Sin informar" : Number(paymentText);
   const contact = text("contacto");
   const address = text("direccion");
   const interest = text("interesCliente");
-  if (!seller || !customer || !address ||
+  const hasDebt = text("poseeDeudaClaro") || "No";
+  const debtCI = hasDebt === "Si" ? text("ciDeuda") : "";
+  const debtAmountText = hasDebt === "Si" ? text("montoDeuda") : "";
+  const debtAmount = hasDebt === "Si" ? Number(debtAmountText) : "";
+  const city = text("ciudad");
+  const location = externalLocation_(parameters);
+  const latitude = location.latitude;
+  const longitude = location.longitude;
+  if (!seller || !customer ||
+      !["Asunción", "Fernando de la Mora", "Capiatá"].includes(city) ||
+      !location.valid ||
       !["TIGO", "PERSONAL", "CLARO", "NEO", "COPACO", "Otros"].includes(company) ||
       !services.length || services.length > 2 || new Set(services).size !== services.length ||
       services.some(function (value) { return !["Internet/TV", "Linea Movil"].includes(value); }) ||
       !["Sin informar", "Sabe plan"].includes(paymentStatus) ||
       (paymentStatus === "Sabe plan" && (!paymentText || !Number.isSafeInteger(payment) || payment < 0)) ||
-      !/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) ||
-      contact.replace(/\D/g, "").length < 6 || !/^[1-5]$/.test(interest)) {
+      (contact && (!/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) || contact.replace(/\D/g, "").length < 6)) ||
+      !/^[1-5]$/.test(interest) ||
+      !["Si", "No"].includes(hasDebt) ||
+      (hasDebt === "Si" && (!/^[0-9]{6,8}$/.test(debtCI) || !/^[0-9]+$/.test(debtAmountText) ||
+        !Number.isSafeInteger(debtAmount) || debtAmount < 0))) {
     return submitResponse(false, "Completá los campos requeridos con datos válidos.", "survey-submit");
   }
   const headers = ["FECHA", "VENDEDOR", "NOMBRE Y APELLIDO", "EMPRESA ACTUAL", "TIPO DE SERVICIO",
-    "PAGO MENSUAL", "CONTACTO", "DIRECCION", "INTERES DEL CLIENTE", "OBSERVACIONES / RECLAMOS"];
+    "PAGO MENSUAL", "CONTACTO", "DIRECCION", "INTERES DEL CLIENTE", "OBSERVACIONES / RECLAMOS",
+    "POSEE DEUDA EN CLARO", "CI DEUDA", "MONTO DEUDA", "CIUDAD", "LATITUD", "LONGITUD",
+    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"];
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(30000);
@@ -323,20 +373,97 @@ function saveTerrainSurvey(parameters) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     } else {
       const currentHeaders = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-      if (!sameHeaders(currentHeaders, headers)) throw new Error("Los encabezados de Relevamientos no coinciden.");
+      if (!sameHeaders(currentHeaders.slice(0, 10), headers.slice(0, 10)) ||
+          currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; })) {
+        throw new Error("Los encabezados de Relevamientos no coinciden.");
+      }
+      sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
     sheet.getRange(row, 1, 1, headers.length).setValues([[
       new Date(), safeSheetText(seller), safeSheetText(customer), company, service,
-      payment, userSheetText_(contact), safeSheetText(address), Number(interest), safeSheetText(text("observacionesReclamos"))
+      payment, contact ? userSheetText_(contact) : "", safeSheetText(address), Number(interest), safeSheetText(text("observacionesReclamos")),
+      hasDebt, debtCI ? userSheetText_(debtCI) : "", debtAmount, city, latitude, longitude,
+      safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates)
     ]]);
+    sheet.getRange(row, 6).setNumberFormat("#,##0");
+    sheet.getRange(row, 13).setNumberFormat("#,##0");
     return submitResponse(true, "Relevamiento registrado correctamente.", "survey-submit");
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudo guardar el relevamiento. Revisá la configuración y el acceso a la planilla.", "survey-submit");
   } finally {
     if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function searchTerrainSurveys(parameters) {
+  const actor = getAuthSession(parameters.sessionToken);
+  if (!actor) return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
+  const supervisor = hasSupervisorRole_(actor.rol);
+  if (!supervisor && normalizeUserRole_(actor.rol) !== "Externos") {
+    return submitResponse(false, "Tu rol no tiene acceso a Relevamientos.", "auth-forbidden");
+  }
+  const normalize = function (value) {
+    return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().trim().replace(/\s+/g, " ");
+  };
+  const query = normalize(parameters.nombre);
+  if (!query || query.length > 200) return submitResponse(false, "Ingresá un nombre válido para buscar.", "terrain-search", []);
+  const type = String(parameters.tipo || "relevamientos");
+  if (!["todos", "relevamientos", "accionesComerciales"].includes(type)) {
+    return submitResponse(false, "Seleccioná un tipo de registro válido.", "terrain-search", []);
+  }
+  const sources = [
+    { tipo: "relevamientos", id: TERRAIN_SPREADSHEET_ID },
+    { tipo: "accionesComerciales", id: COMMERCIAL_SPREADSHEET_ID }
+  ].filter(function (source) { return type === "todos" || type === source.tipo; });
+  try {
+    const results = [];
+    sources.forEach(function (source) {
+      const spreadsheet = SpreadsheetApp.openById(source.id);
+      const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
+      if (!sheet) throw new Error("No se encontró la pestaña gid=0 de " + source.tipo + ".");
+      if (sheet.getLastRow() < 1) return;
+      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalize);
+      const nameColumn = headers.indexOf("nombre y apellido");
+      const sellerColumn = headers.indexOf("vendedor");
+      if (nameColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas NOMBRE Y APELLIDO y VENDEDOR.");
+      const actorName = normalize(actor.nombre || actor.usuario);
+      const fields = source.tipo === "accionesComerciales" ? [
+        ["fecha", "fecha"], ["vendedor", "vendedor"], ["supervisor", "supervisor"],
+        ["nombreApellido", "nombre y apellido"], ["tipoVivienda", "tipo de vivienda"],
+        ["direccion", "domicilio"], ["contacto", "contacto"], ["empresaActual", "empresa actual"],
+        ["planActual", "plan actual"], ["observaciones", "observaciones"],
+        ["ciudad", "ciudad"], ["latitud", "latitud"], ["longitud", "longitud"],
+        ["altura", "altura"], ["calleTransversal", "calle transversal"], ["coordenadas", "coordenadas"]
+      ] : [
+        ["fecha", "fecha"], ["vendedor", "vendedor"], ["nombreApellido", "nombre y apellido"],
+        ["empresaActual", "empresa actual"], ["tipoServicio", "tipo de servicio"],
+        ["pagoMensual", "pago mensual"], ["contacto", "contacto"], ["direccion", "direccion"],
+        ["interesCliente", "interes del cliente"], ["observacionesReclamos", "observaciones / reclamos"],
+        ["poseeDeudaClaro", "posee deuda en claro"], ["ciDeuda", "ci deuda"], ["montoDeuda", "monto deuda"],
+        ["ciudad", "ciudad"], ["latitud", "latitud"], ["longitud", "longitud"],
+        ["altura", "altura"], ["calleTransversal", "calle transversal"], ["coordenadas", "coordenadas"]
+      ];
+      const columns = fields.map(function (field) { return [field[0], headers.indexOf(field[1])]; });
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues().forEach(function (row) {
+          if (!normalize(row[nameColumn]).includes(query)) return;
+          if (!supervisor && (!actorName || normalize(row[sellerColumn]) !== actorName)) return;
+          const record = { tipo: source.tipo };
+          columns.forEach(function (field) {
+            record[field[0]] = field[1] < 0 ? "" : row[field[1]];
+          });
+          results.push(record);
+        });
+      }
+    });
+    return submitResponse(true, results.length ? "Registros encontrados." : "No se encontraron registros.", "terrain-search", results);
+  } catch (error) {
+    console.error(error);
+    return submitResponse(false, "No se pudieron consultar los registros. Revisá el acceso y los encabezados de las planillas seleccionadas.", "terrain-search", []);
   }
 }
 
@@ -380,6 +507,7 @@ function listTerrainSurveys(parameters) {
 
 function doGet(event) {
   const parameters = event && event.parameter ? event.parameter : {};
+  if (parameters.action === "buscarRelevamientos") return searchTerrainSurveys(parameters);
   if (parameters.action === "listarRelevamientos") return listTerrainSurveys(parameters);
   if (!getAuthSession(parameters.sessionToken)) {
     return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
@@ -1045,6 +1173,7 @@ function getBuildingData(parameters) {
     nombreEdificio: nombreEdificio,
     tipoProyecto: String(parameters.tipoProyecto || "").trim(),
     calle: calle,
+    calleTransversal: String(parameters.calleTransversal || "").trim(),
     altura: altura,
     googleMaps: googleMaps,
     latitud: latitud,
@@ -1082,7 +1211,7 @@ function validateBuildingData(building) {
       !building.calle ||
       !building.altura ||
       !["Si", "No"].includes(building.presenciaCompetencia) ||
-      (building.presenciaCompetencia === "Si" && !["TIGO", "PERSONAL", "TIGO/PERSONAL"].includes(building.empresa)) ||
+      (building.presenciaCompetencia === "Si" && !["TIGO", "PERSONAL", "CLARO", "NEO", "COPACO", "Otros"].includes(building.empresa)) ||
       (building.presenciaCompetencia === "Si" && !COMPETITION_PROMOTIONS.includes(building.promocionCompetencia)) ||
       (building.presenciaCompetencia === "No" && building.empresa) ||
       building.torres === null ||
@@ -1210,7 +1339,8 @@ function saveEdificioNuevo(parameters) {
       id,
       "",
       "",
-      building.ventaFueraZona
+      building.ventaFueraZona,
+      safeSheetText(building.calleTransversal)
     ]);
 
     return submitResponse(true, "Registro guardado. ID asignado: " + id);
@@ -1385,10 +1515,16 @@ function ensureSheetSchema(spreadsheet) {
     return sheet;
   }
 
+  if (sameHeaders(currentHeaders, HEADERS_WITHOUT_CROSS_STREET)) {
+    sheet.insertColumnAfter(currentHeaders.length);
+    sheet.getRange(1, currentHeaders.length + 1).setValue("CALLE TRANSVERSAL");
+    return sheet;
+  }
+
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_OUT_OF_ZONE)) {
     sheet.insertColumnAfter(currentHeaders.length);
     sheet.getRange(1, currentHeaders.length + 1).setValue("VENTA FUERA DE ZONA");
-    return sheet;
+    return ensureSheetSchema(spreadsheet);
   }
 
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_EDIT_OBSERVATIONS)) {

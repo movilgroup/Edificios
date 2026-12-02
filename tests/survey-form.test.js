@@ -19,7 +19,8 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["c
       remove() {}, submit() { sellerRequests += 1; },
       showModal() { this.open = true; }, close() { this.open = false; this.handlers.get("close")?.(); },
       addEventListener(name, handler) { this.handlers.set(name, handler); },
-      setAttribute() {}, removeAttribute() {}, reportValidity: () => true
+      setAttribute() {}, removeAttribute() {}, reportValidity: () => true,
+      setCustomValidity(message) { this.validationMessage = message; }
     });
     return nodes.get(id);
   }
@@ -77,6 +78,28 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["c
     assert.equal(sellerRequests, 0, "External users do not request a seller list");
   }
   assert.equal(submits, 0);
+  {
+    const coordinates = get("survey-coordinates");
+    coordinates.value = " -25.3000, -57.6000 ";
+    coordinates.handlers.get("input")();
+    assert.equal(coordinates.validationMessage, "");
+    assert.equal(get("survey-latitude").value, "-25.3");
+    assert.equal(get("survey-longitude").value, "-57.6");
+    for (const valid of ["6G8J+R9 Asunción", "8FVC9G8F+6X", "https://www.google.com/maps/@-25.3,-57.6,16z"]) {
+      coordinates.value = valid;
+      coordinates.handlers.get("input")();
+      assert.equal(coordinates.validationMessage, "", valid);
+    }
+    for (const invalid of ["6G8J+R9", "91, -57.6", "-25.3, -181", "-25.3", "texto"]) {
+      coordinates.value = invalid;
+      coordinates.handlers.get("input")();
+      assert.notEqual(coordinates.validationMessage, "");
+      assert.equal(get("survey-latitude").value, "");
+      assert.equal(get("survey-longitude").value, "");
+    }
+    coordinates.value = "-25.3, -57.6";
+    coordinates.handlers.get("input")();
+  }
   const submit = () => form.handlers.get("submit")({ preventDefault() {} });
   const respond = (success, trusted = true) => events.get("message")({ trusted, data: { type: kind === "commercial" ? "commercial-submit" : "survey-submit", success, message: success ? "Guardado" : "Error" } });
   submit(); submit();
