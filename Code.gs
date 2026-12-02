@@ -596,6 +596,7 @@ function manageUsers(parameters) {
     const supervisorColumn = headers.indexOf("supervisor");
     let createdColumn = userDateColumn_(headers, "alta");
     const removedColumn = userDateColumn_(headers, "baja");
+    const lastLoginColumn = headers.indexOf("último inicio de sesión");
     if ([userColumn, passwordColumn, roleColumn].some(function (column) { return column < 0; })) {
       throw new Error("Faltan columnas de usuarios.");
     }
@@ -607,7 +608,8 @@ function manageUsers(parameters) {
         rol: normalizeUserRole_(row[roleColumn]) || row[roleColumn].trim(),
         vendedor: sellerColumn < 0 ? "" : row[sellerColumn].trim(),
         fechaAlta: createdColumn < 0 ? "" : String(row[createdColumn] || "").trim(),
-        fechaBaja: removedColumn < 0 ? "" : String(row[removedColumn] || "").trim()
+        fechaBaja: removedColumn < 0 ? "" : String(row[removedColumn] || "").trim(),
+        ultimoInicioSesion: lastLoginColumn < 0 ? "" : String(row[lastLoginColumn] || "").trim()
       };
     }
     if (parameters.action === "listarUsuarios") {
@@ -770,13 +772,24 @@ function login(parameters) {
     const passwordColumn = headers.indexOf("clave");
     const roleColumn = headers.indexOf("rol");
     if (userColumn < 0 || passwordColumn < 0 || roleColumn < 0) throw new Error("Faltan las columnas Usuario, Clave y Rol.");
-    const matches = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues()
-      .filter(function (row) { return row[userColumn].trim().toUpperCase() === usuario.toUpperCase() && isActiveUserRow_(row, headers); });
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues();
+    const matches = rows.filter(function (row) {
+      return row[userColumn].trim().toUpperCase() === usuario.toUpperCase() && isActiveUserRow_(row, headers);
+    });
     if (matches.length !== 1 || !matches[0][passwordColumn] || matches[0][passwordColumn] !== clave) {
       attempt.count += 1;
       cache.put(attemptKey, JSON.stringify(attempt), Math.max(1, Math.ceil((attempt.until - Date.now()) / 1000)));
       return submitResponse(false, "Usuario o clave incorrectos.", "auth-login");
     }
+    let lastLoginColumn = headers.indexOf("último inicio de sesión");
+    if (lastLoginColumn < 0) {
+      sheet.insertColumnAfter(headers.length);
+      lastLoginColumn = headers.length;
+      sheet.getRange(1, lastLoginColumn + 1).setValue("Último inicio de sesión");
+    }
+    sheet.getRange(rows.indexOf(matches[0]) + 2, lastLoginColumn + 1)
+      .setNumberFormat("dd/MM/yyyy HH:mm:ss").setValue(new Date());
+    SpreadsheetApp.flush();
     cache.remove(attemptKey);
     usuario = matches[0][userColumn].trim();
     const token = Utilities.getUuid() + Utilities.getUuid();

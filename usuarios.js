@@ -158,6 +158,21 @@
     return text;
   }
 
+  function formatLastLogin(value) {
+    const text = String(value || "").trim();
+    if (!text) return "Sin registro";
+    if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+      const date = new Date(text);
+      return Number.isFinite(date.getTime())
+        ? new Intl.DateTimeFormat("es-AR", {
+          timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+        }).format(date)
+        : "Sin registro";
+    }
+    return text;
+  }
+
   function render() {
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
@@ -176,6 +191,10 @@
       const role = document.createElement("p");
       role.textContent = "Rol: " + (roleLabel(user.rol) || "Sin asignar");
       description.append(name, created, role);
+      const lastLogin = document.createElement("p");
+      lastLogin.className = "user-last-login";
+      lastLogin.textContent = "Último inicio de sesión: " + formatLastLogin(user.ultimoInicioSesion);
+      description.appendChild(lastLogin);
       if (showInactive) {
         const removed = document.createElement("p");
         removed.textContent = "Fecha de baja: " + formatUserDate(user.fechaBaja);

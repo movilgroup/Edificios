@@ -12,8 +12,8 @@ function runAuthTests(source, existingDateColumns) {
     ["Terreno", "Admin", "terreno", "terrain-test", "Terreno", "=KEEP()"]
   ];
   if (existingDateColumns) {
-    rows[0].push("Fecha Alta", "Fecha Baja");
-    rows.slice(1).forEach(row => row.push("", ""));
+    rows[0].push("Fecha Alta", "Fecha Baja", "Último inicio de sesión");
+    rows.slice(1).forEach(row => row.push("", "", ""));
   }
   const displayValue = value => value instanceof Date ? value.toISOString() : String(value || "");
   function assert(value, message) {
@@ -73,6 +73,23 @@ function runAuthTests(source, existingDateColumns) {
   }
   const login = (usuario, clave) => post({ action: "login", usuario, clave });
   const admin = login("admin", "admin-test").record.token;
+  const lastLoginColumn = rows[0].indexOf("Último inicio de sesión");
+  assert(lastLoginColumn >= 0 && rows[1][lastLoginColumn] instanceof Date,
+    "Successful login creates the last login column and stores a native date");
+  assert(post({ action: "listarUsuarios", sessionToken: admin }).results.find(user => user.usuario === "edificio").ultimoInicioSesion === "",
+    "Users without recorded logins have no invented timestamp");
+  const previousLogin = new Date("2020-01-01T00:00:00Z");
+  rows[1][lastLoginColumn] = previousLogin;
+  const failedLoginWrites = writes;
+  assert(!login("admin", "wrong").success && rows[1][lastLoginColumn] === previousLogin && writes === failedLoginWrites,
+    "Failed login preserves the previous login timestamp without writes");
+  assert(login("ADMIN", "admin-test").success && rows[1][lastLoginColumn] !== previousLogin &&
+    rows[1][lastLoginColumn] instanceof Date && rows[1][5] === "=KEEP()",
+    "Repeated login updates only the matching user's timestamp and preserves other cells");
+  assert(post({ action: "listarUsuarios", sessionToken: admin }).results.find(user => user.usuario === "admin").ultimoInicioSesion === rows[1][lastLoginColumn].toISOString(),
+    "User administration returns the stored last login timestamp");
+  assert(rows[0].filter(header => header.toLowerCase() === "último inicio de sesión").length === 1,
+    "Repeated login reuses the last login column");
   const building = login("edificio", "old-test").record.token;
   const terrain = login("terreno", "terrain-test").record.token;
   const namedSession = login("admin", "admin-test").record;
@@ -129,7 +146,7 @@ function runAuthTests(source, existingDateColumns) {
   assert(login("nuevo", "00123").record.usuario === "NUEVO", "Mixed case login resolves to stored username");
   const createdColumn = rows[0].indexOf("Fecha Alta");
   const createdDate = rows[4][createdColumn];
-  assert(createdColumn === 6 && createdDate instanceof Date && Number.isFinite(createdDate.getTime()), "Creation uses registration column and saves native date");
+  assert(createdColumn === (existingDateColumns ? 6 : 7) && createdDate instanceof Date && Number.isFinite(createdDate.getTime()), "Creation uses registration column and saves native date");
   assert(rows[0].filter(header => header.toLowerCase() === "fecha alta").length === 1, "Existing Fecha Alta column is reused without duplicates");
   assert(adminPost({ action: "listarUsuarios" }).results.find(user => user.usuario === "NUEVO").fechaAlta === createdDate.toISOString(), "List returns stored registration date");
   assert(adminPost({ action: "actualizarUsuario", usuario: "NUEVO", rol: "Terreno" }).success && rows[4][createdColumn] === createdDate,
@@ -167,10 +184,15 @@ function runAuthTests(source, existingDateColumns) {
   assert(!login("edificio", "old-test").success && login("edificio", "00099").success, "Old password rejected and replacement accepted");
   assert(post({ action: "consulta", sessionToken: terrain }).type === "auth-forbidden", "Terreno cannot write building records");
   assert(adminPost({ action: "crearUsuario", usuario: "ADMINDOS", clave: "second-admin", rol: "Supervisor" }).success, "Additional Supervisor can be created");
+  assert(adminPost({ action: "listarUsuarios" }).results.find(user => user.usuario === "ADMINDOS").ultimoInicioSesion === "",
+    "New users have no last login before their first successful login");
   const deletedSession = login("NUEVO", "00123").record.token;
+  const lastLoginBeforeDelete = rows[4][lastLoginColumn];
   const rowCountBeforeDelete = rows.length;
   assert(adminPost({ action: "eliminarUsuario", usuario: "NUEVO" }).success, "Supervisor can delete user");
   assert(!login("NUEVO", "00123").success && !api.getAuthSession(deletedSession), "Deactivation blocks login and revokes active sessions");
+  assert(rows[4][lastLoginColumn] === lastLoginBeforeDelete,
+    "Deactivation and rejected inactive login preserve the historical last login");
   const removedColumn = rows[0].indexOf("Fecha Baja");
   assert(rows.length === rowCountBeforeDelete && rows[4][removedColumn] instanceof Date && rows[4][createdColumn] === createdDate && rows[4][3] === "00123",
     "Deactivation preserves original row and registration date and records Fecha Baja");
@@ -180,6 +202,8 @@ function runAuthTests(source, existingDateColumns) {
   const inactiveUsers = adminPost({ action: "listarUsuarios", estado: "inactivos" }).results;
   assert(inactiveUsers.length === 1 && inactiveUsers[0].usuario === "NUEVO" && inactiveUsers[0].fechaBaja === rows[4][removedColumn].toISOString(),
     "Inactive list includes deactivated user and stored departure date");
+  assert(inactiveUsers[0].ultimoInicioSesion === lastLoginBeforeDelete.toISOString(),
+    "Inactive list includes the historical last login");
   assert(!Object.hasOwn(inactiveUsers[0], "clave") && !JSON.stringify(inactiveUsers).includes("00123"), "Inactive list never exposes passwords");
   assert(adminPost({ action: "listarUsuarios", estado: "activos" }).results.every(user => !user.fechaBaja),
     "Explicit active list excludes deactivated users");
@@ -222,6 +246,7 @@ function runAuthTests(source, existingDateColumns) {
 if (typeof require === "function" && typeof module !== "undefined" && require.main === module) {
   const fs = require("node:fs");
   const path = require("node:path");
-  const results = runAuthTests(fs.readFileSync(path.join(__dirname, "..", "Code.gs"), "utf8"));
+  const source = fs.readFileSync(path.join(__dirname, "..", "Code.gs"), "utf8");
+  const results = runAuthTests(source).concat(runAuthTests(source, true));
   console.log(results.length + " checks passed.");
 }
