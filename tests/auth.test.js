@@ -2,6 +2,7 @@
 function runAuthTests(source, existingDateColumns) {
   const passed = [];
   const cache = new Map();
+  const cacheTtls = new Map();
   const properties = new Map();
   let sequence = 0;
   let writes = 0;
@@ -54,7 +55,7 @@ function runAuthTests(source, existingDateColumns) {
       },
       flush() {}
     },
-    CacheService: { getScriptCache: () => ({ get: key => cache.get(key) || null, put: (key, value) => cache.set(key, value), remove: key => cache.delete(key) }) },
+    CacheService: { getScriptCache: () => ({ get: key => cache.get(key) || null, put: (key, value, ttl) => { cache.set(key, value); cacheTtls.set(key, ttl); }, remove: key => cache.delete(key) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties.get(key) || null, setProperty: (key, value) => properties.set(key, value) }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
     Utilities: {
@@ -93,6 +94,13 @@ function runAuthTests(source, existingDateColumns) {
   const building = login("edificio", "old-test").record.token;
   const terrain = login("terreno", "terrain-test").record.token;
   const namedSession = login("admin", "admin-test").record;
+  const storedSession = cache.get("auth:" + namedSession.token);
+  assert(cacheTtls.get("auth:" + namedSession.token) === 1200 &&
+    namedSession.expiresAt > Date.now() + 1199000 && namedSession.expiresAt <= Date.now() + 1200000,
+    "Session and cache expire 20 minutes after successful login");
+  cache.set("auth:" + namedSession.token, JSON.stringify(Object.assign(JSON.parse(storedSession), { expiresAt: Date.now() })));
+  assert(api.getAuthSession(namedSession.token) === null, "Expired server session cannot be used even if cached");
+  cache.set("auth:" + namedSession.token, storedSession);
   assert(namedSession.nombre === "Admin" && api.getAuthSession(namedSession.token).nombre === "Admin", "Login returns and stores name from Vendedor column");
   rows[3][0] = "";
   assert(login("terreno", "terrain-test").record.nombre === "terreno", "Blank display name falls back to username");

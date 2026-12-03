@@ -800,9 +800,9 @@ function login(parameters) {
       nombre: nombre,
       rol: normalizeUserRole_(matches[0][roleColumn]) || matches[0][roleColumn].trim(),
       authVersion: getUserAuthVersion_(usuario),
-      expiresAt: Date.now() + 21600000
+      expiresAt: Date.now() + 20 * 60 * 1000
     };
-    cache.put("auth:" + token, JSON.stringify(session), 21600);
+    cache.put("auth:" + token, JSON.stringify(session), 20 * 60);
     return submitResponse(true, "Bienvenido.", "auth-login", [], {
       token: token, usuario: usuario, nombre: session.nombre, rol: session.rol, expiresAt: session.expiresAt
     });

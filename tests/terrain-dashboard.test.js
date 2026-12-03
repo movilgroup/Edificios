@@ -81,7 +81,19 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
   assert.equal(get("terrain-total").textContent, 1);
   assert.equal(get("terrain-active-sellers").textContent, 1);
   assert.equal(get("terrain-sellers-body").children[0].children[1].textContent, "Ana");
-  if (mode === "supervisor-home") assert.equal(get("home-terrain-bars").children.length, 1, "Supervisor home displays the saved seller");
+  if (mode === "supervisor-home") {
+    assert.equal(get("home-terrain-bars").children.length, 1, "Supervisor home displays the saved seller");
+    get("home-date").value = "2026-12-01";
+    dispatch({type: "home-date-changed"});
+    assert.equal(get("home-terrain-bars").hidden, true, "Date excludes other days from terrain charts");
+    assert.equal(get("home-terrain-pie-content").hidden, true);
+    get("home-date").value = "2026-11-30";
+    dispatch({type: "home-date-changed"});
+    assert.equal(get("home-terrain-bars").children.length, 1, "Matching date restores terrain chart");
+    get("home-date").value = "";
+    dispatch({type: "home-date-changed"});
+    assert.equal(get("home-terrain-bars").hidden, false, "Clearing shows all terrain records");
+  }
   context.window.terrenoData.reload(); context.window.terrenoData.reload();
   assert.equal(requests.length, 2, "Concurrent retries cannot duplicate requests");
   respond({type: "terrain-list", success: false, message: "Read failed"});

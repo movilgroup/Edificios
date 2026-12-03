@@ -103,7 +103,11 @@
     body.buildings-menu #back-to-supervisor:hover, body.terrain-menu #back-to-supervisor:hover { background: #777; }
     body.buildings-menu #back-to-supervisor:focus-visible, body.terrain-menu #back-to-supervisor:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     #buildings-dashboard, #terrain-dashboard { display: none; }
-    #home-overview, #home-terrain-overview, #dashboard-welcome { display: none; }
+    #home-overview, #home-terrain-overview, #dashboard-welcome, #home-date-filter { display: none; }
+    body.supervisor-home #home-date-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; margin-bottom: 24px; text-align: left; }
+    #home-date-filter input, #home-date-filter button { box-sizing: border-box; min-height: 44px; max-width: 100%; padding: 10px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; color-scheme: dark; }
+    #home-date-filter button { cursor: pointer; }
+    #home-date-filter :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     @media (min-width: 0px) {
       body.desktop-page.has-supervisor-sidebar.supervisor-home { padding-top: 24px; }
       body.supervisor-home main { max-width: 1280px; padding: 24px 20px 36px; }
@@ -465,6 +469,12 @@
 
     <h1 id="menu-title">Seleccionar opción</h1>
     <p id="dashboard-welcome">Bienvenido a la plataforma de control, seguimiento y analisis de MovilGroup SRL Paraguay.</p>
+    <div id="home-date-filter" role="group" aria-label="Filtrar gráficos por fecha de relevamiento">
+      <label for="home-date">Fecha de relevamiento</label>
+      <input id="home-date" type="date" aria-describedby="home-date-status">
+      <button id="home-clear-date" type="button" hidden>Ver todas las fechas</button>
+      <span id="home-date-status" role="status">Mostrando todas las fechas.</span>
+    </div>
     <section id="home-overview" class="home-group" aria-labelledby="home-buildings-title">
     <h2 id="home-buildings-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-4h6v4M8 7h1m6 0h1M8 11h1m6 0h1"/></svg>Edificios</h2>
     <div class="home-chart-grid">

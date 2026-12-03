@@ -197,6 +197,7 @@
       description.appendChild(lastLogin);
       if (showInactive) {
         const removed = document.createElement("p");
+        removed.className = "user-removed";
         removed.textContent = "Fecha de baja: " + formatUserDate(user.fechaBaja);
         description.appendChild(removed);
       }

@@ -2,6 +2,20 @@
   "use strict";
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.body.classList.contains("supervisor-home")) return;
+    const dateFilter = document.getElementById("home-date");
+    const clearDate = document.getElementById("home-clear-date");
+    function changeDate() {
+      clearDate.hidden = !dateFilter.value;
+      document.getElementById("home-date-status").textContent = dateFilter.value
+        ? "Fecha de relevamiento: " + dateFilter.value.split("-").reverse().join("/")
+        : "Mostrando todas las fechas.";
+      window.dispatchEvent(new CustomEvent("home-date-changed"));
+    }
+    dateFilter.addEventListener("change", changeDate);
+    clearDate.addEventListener("click", function () {
+      dateFilter.value = "";
+      changeDate();
+    });
     const status = document.getElementById("home-buildings-chart-status");
     const retry = document.getElementById("home-buildings-chart-retry");
     const bars = document.getElementById("home-buildings-chart-bars");
@@ -35,6 +49,9 @@
     }
 
     function render(records) {
+      records = records.filter(function (record) {
+        return !dateFilter.value || record.fechaRelevamiento === dateFilter.value;
+      });
       renderConnected(records);
       const months = new Map();
       let missing = 0;
@@ -99,6 +116,7 @@
       if (Array.isArray(state.results)) render(state.results);
     }
     window.addEventListener("building-records-updated", function (event) { update(event.detail); });
+    window.addEventListener("home-date-changed", function () { update(window.edificioBuildings.getState()); });
     retry.addEventListener("click", function () { window.edificioBuildings.reload(); });
     update(window.edificioBuildings.getState());
   });

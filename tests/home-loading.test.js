@@ -16,6 +16,7 @@ function setup(desktop, mode = "home") {
       replaceChildren(...items) { this.children = items; },
       addEventListener(name, handler) { handlers.set(name, handler); },
       click() { handlers.get("click")?.(); },
+      change() { handlers.get("change")?.(); },
       submit() { requests.push(this); }
     };
   }
@@ -27,7 +28,7 @@ function setup(desktop, mode = "home") {
   if (mode === "follow-up") get("building-search-menu").hidden = true;
   const context = vm.createContext({
     console, Intl,
-    CustomEvent: function (type, options) { this.type = type; this.detail = options.detail; },
+    CustomEvent: function (type, options = {}) { this.type = type; this.detail = options.detail; },
     document: {
       body: { classList: { contains: name => mode === "home" && name === "supervisor-home" }, append() {} },
       addEventListener: (name, handler) => { if (name === "DOMContentLoaded") ready.push(handler); },
@@ -71,6 +72,18 @@ for (const desktop of [true, false]) {
   assert.equal(home.get("dashboard-building-total").textContent, 1, "Panel renders shared data");
   assert.equal(home.get("home-buildings-chart-bars").children.length, 1, "Chart renders the same response");
   assert.match(home.get("home-connected-yes").textContent, /1/);
+  home.get("home-date").value = "2026-12-01";
+  home.get("home-date").change();
+  assert.equal(home.get("home-buildings-chart-bars").children.length, 0, "Date excludes other days");
+  assert.equal(home.get("home-connected-content").hidden, true, "Date also filters connected buildings");
+  assert.equal(home.get("home-clear-date").hidden, false);
+  home.get("home-date").value = "2026-11-30";
+  home.get("home-date").change();
+  assert.equal(home.get("home-buildings-chart-bars").children.length, 1, "Exact survey date matches");
+  home.get("home-clear-date").click();
+  assert.equal(home.get("home-date").value, "");
+  assert.equal(home.get("home-clear-date").hidden, true);
+  assert.equal(home.get("home-connected-content").hidden, false, "Clearing restores all records");
   home.get("home-buildings-chart-retry").click();
   home.get("dashboard-building-retry").click();
   assert.equal(home.requests.length, 2, "Concurrent retries do not duplicate requests");

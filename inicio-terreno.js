@@ -2,6 +2,8 @@
   "use strict";
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.body.classList.contains("supervisor-home")) return;
+    const dateFilter = document.getElementById("home-date");
+    let loadState = {};
     const bars = document.getElementById("home-terrain-bars");
     const pie = document.getElementById("home-terrain-pie");
     const legend = document.getElementById("home-terrain-pie-legend");
@@ -12,6 +14,9 @@
     const colors = ["#b93639", "#f25558", "#e58b4b", "#d3b454", "#5ba1a6", "#8581b8", "#b96c93", "#7ba46b"];
 
     function render(records) {
+      if (Array.isArray(records) && dateFilter.value) {
+        records = records.filter(function (record) { return record.fecha === dateFilter.value; });
+      }
       bars.replaceChildren();
       legend.replaceChildren();
       pie.style.background = "";
@@ -82,8 +87,12 @@
     window.addEventListener("terrain-records-updated", function (event) {
       render(event.detail);
     });
+    window.addEventListener("home-date-changed", function () {
+      if (!loadState.pending && !loadState.error) render(window.terrenoDashboard.getRecords());
+    });
     window.addEventListener("terrain-load-state", function (event) {
       const state = event.detail;
+      loadState = state;
       if (state.pending || state.error) {
         barStatus.textContent = pieStatus.textContent = state.error || "Cargando relevamientos de Externos...";
       }

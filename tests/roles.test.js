@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(root, "auth.js"), "utf8");
 for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Externos"]) {
   for (const page of ["Usuarios.html", "Consulta.html", "Relevamientos.html"]) {
     const redirects = [];
-    const window = { location: { pathname: "/" + page, replace: url => redirects.push(url) }, addEventListener() {} };
+    const window = { location: { pathname: "/" + page, replace: url => redirects.push(url) }, addEventListener() {}, setTimeout() {}, clearTimeout() {} };
     vm.runInNewContext(source, {
       window,
       document: { createElement: () => ({}), head: { appendChild() {} }, documentElement: { style: {} }, addEventListener() {} },

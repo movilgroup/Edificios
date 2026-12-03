@@ -11,7 +11,8 @@
   `;
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
-  const endpoint = "https://script.google.com/macros/s/AKfycbyHhMbkV5uuSxolyXrawwtWlmKm9fU4DHVuqXVxA9kCQEnGZ-JNFAld7q88fR2rstxPvg/exec";
+  let expirationTimer;
+  const endpoint = "https://script.google.com/macros/s/AKfycbxExR4kYXzkANgwazQge4bpKUHQpMj1dArEBSlVJVJrXxEMF9B7KpPt2NM6mKRxL9wotA/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
     comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",
@@ -45,8 +46,17 @@
   }
 
   function requireLogin() {
+    window.clearTimeout(expirationTimer);
     sessionStorage.removeItem(key);
     window.location.replace("Login.html");
+  }
+
+  function scheduleExpiration() {
+    window.clearTimeout(expirationTimer);
+    const current = session();
+    if (current && !isLogin) {
+      expirationTimer = window.setTimeout(requireLogin, current.expiresAt - Date.now());
+    }
   }
 
   function hasRole(role) {
@@ -74,6 +84,7 @@
       requireLogin();
       return;
     }
+    scheduleExpiration();
     if (/(?:^|\/)(Consulta|EdificioNuevo)\.html$/i.test(window.location.pathname) && !hasRole("Edificios")) {
       document.documentElement.style.visibility = "hidden";
       window.location.replace("index.html");
@@ -104,7 +115,10 @@
     hasRole: hasRole,
     requireLogin: requireLogin,
     fromFrame: fromFrame,
-    save: function (value) { sessionStorage.setItem(key, JSON.stringify(value)); },
+    save: function (value) {
+      sessionStorage.setItem(key, JSON.stringify(value));
+      scheduleExpiration();
+    },
     authorizeForm: function (form) {
       const current = session();
       if (!current) { requireLogin(); return false; }
@@ -152,6 +166,10 @@
     title.prepend(icon);
   };
   window.addEventListener("pageshow", guardPage);
+  window.addEventListener("focus", guardPage);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") guardPage();
+  });
   document.addEventListener("DOMContentLoaded", function () {
     const current = session();
     const pageName = window.location.pathname.split("/").pop().toLowerCase();
