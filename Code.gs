@@ -332,7 +332,7 @@ function saveTerrainSurvey(parameters) {
   const service = services.length === 2 ? "intenet,linea movil" : services.join("\n");
   const paymentText = text("pagoMensual");
   const paymentStatus = text("estadoPago") || "Sabe plan";
-  const payment = paymentStatus === "Sin informar" ? "Sin informar" : Number(paymentText);
+  const payment = paymentStatus === "Sabe plan" ? Number(paymentText) : paymentStatus;
   const contact = text("contacto");
   const address = text("direccion");
   const interest = text("interesCliente");
@@ -350,11 +350,11 @@ function saveTerrainSurvey(parameters) {
       !["TIGO", "PERSONAL", "CLARO", "NEO", "COPACO", "Otros"].includes(company) ||
       !services.length || services.length > 2 || new Set(services).size !== services.length ||
       services.some(function (value) { return !["Internet/TV", "Linea Movil"].includes(value); }) ||
-      !["Sin informar", "Sabe plan"].includes(paymentStatus) ||
+      !["Sin informar", "Sabe plan", "Desconoce"].includes(paymentStatus) ||
       (paymentStatus === "Sabe plan" && (!paymentText || !Number.isSafeInteger(payment) || payment < 0)) ||
       (contact && (!/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) || contact.replace(/\D/g, "").length < 6)) ||
       !/^[1-5]$/.test(interest) ||
-      !["Si", "No"].includes(hasDebt) ||
+      !["Si", "No", "Sin datos obtenidos"].includes(hasDebt) ||
       (hasDebt === "Si" && (!/^[0-9]{6,8}$/.test(debtCI) || !/^[0-9]+$/.test(debtAmountText) ||
         !Number.isSafeInteger(debtAmount) || debtAmount < 0))) {
     return submitResponse(false, "Completá los campos requeridos con datos válidos.", "survey-submit");

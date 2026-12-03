@@ -109,4 +109,13 @@ assert.deepEqual(rows.at(-1).slice(14, 16), [-25.3, -57.6]);
 for (const coordenadas of ["6G8J+R9", "91, -57.6", "texto"]) assert.equal(request({ coordenadas }).success, false);
 assert.equal(request({ altura: "-1" }).success, false);
 assert.equal(request({ altura: "1.5" }).success, false);
+assert.equal(request({ estadoPago: "Desconoce", pagoMensual: "", poseeDeudaClaro: "Sin datos obtenidos" }).success, true);
+assert.equal(rows.at(-1)[5], "Desconoce");
+assert.deepEqual(rows.at(-1).slice(10, 13), ["Sin datos obtenidos", "", ""]);
+assert.equal(request({
+  estadoPago: "Desconoce", pagoMensual: "150000",
+  poseeDeudaClaro: "Sin datos obtenidos", ciDeuda: "123456", montoDeuda: "1000"
+}).success, true);
+assert.equal(rows.at(-1)[5], "Desconoce", "Unknown payment ignores stale amounts");
+assert.deepEqual(rows.at(-1).slice(10, 13), ["Sin datos obtenidos", "", ""], "Unknown debt ignores stale details");
 console.log("Survey registration, validation and authorization checks passed.");
