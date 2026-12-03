@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const script = fs.readFileSync(path.join(__dirname, "..", "relevamientos.js"), "utf8");
 
-for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["commercial", "Terreno"], ["commercial", "Supervisor"]]) {
+for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["survey", "Full"], ["commercial", "Terreno"], ["commercial", "Supervisor"], ["commercial", "Full"]]) {
   const events = new Map(), nodes = new Map(), timers = new Map();
   const openedMaps = [];
   let submits = 0, sellerRequests = 0, resets = 0, busy = false, timerId = 0, lastDelay, generatedId = 0;

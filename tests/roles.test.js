@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "auth.js"), "utf8");
 
-for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Externos"]) {
+for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Externos", "Full"]) {
   for (const page of ["Usuarios.html", "Consulta.html", "Relevamientos.html"]) {
     const redirects = [];
     const window = { location: { pathname: "/" + page, replace: url => redirects.push(url) }, addEventListener() {}, setTimeout() {}, clearTimeout() {} };
@@ -19,10 +19,40 @@ for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Exte
     });
     const elevated = ["supervisor", "gerencia", "backoffice"].includes(role.trim().toLowerCase());
     assert.equal(window.edificioAuth.hasRole("Supervisor"), elevated);
-    assert.equal(window.edificioAuth.hasRole("Edificios"), elevated || role === "Edificios");
-    assert.equal(window.edificioAuth.hasRole("Externos"), elevated || role === "Externos");
-    const allowed = elevated || (role === "Edificios" && page === "Consulta.html") || (role === "Externos" && page === "Relevamientos.html");
+    const buildings = elevated || ["Edificios", "Full"].includes(role);
+    const externals = elevated || ["Externos", "Full"].includes(role);
+    assert.equal(window.edificioAuth.hasRole("Edificios"), buildings);
+    assert.equal(window.edificioAuth.hasRole("Externos"), externals);
+    const allowed = elevated || (buildings && page === "Consulta.html") || (externals && page === "Relevamientos.html");
     assert.equal(redirects.length, allowed ? 0 : 1, role + " access to " + page);
   }
+}
+
+const home = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const menuScript = [...home.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .find(([, script]) => script.includes("const requestedModule"))[1].split("(function () {")[0];
+for (const [search, expected] of [
+  ["", ["Edificios", "Externos"]],
+  ["?modulo=edificios", ["Consulta / Visita", "Edificio Nuevo"]],
+  ["?modulo=externos", ["Consulta", "Relevamiento", "Desembarco"]]
+]) {
+  const options = [...home.matchAll(/data-menu="([^"]+)" data-required-role="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+    .map(([, menu, requiredRole, label]) => ({ dataset: { menu, requiredRole }, label, hidden: true }));
+  const classes = new Map();
+  const elements = new Map(["menu-title", "back-to-supervisor", "no-role-options"].map(id => [id, {}]));
+  vm.runInNewContext(menuScript, {
+    URLSearchParams,
+    window: { location: { search } },
+    edificioAuth: { hasRole: role => ["Edificios", "Externos"].includes(role), addTitleIcon() {} },
+    document: {
+      addEventListener: (_, ready) => ready(),
+      querySelectorAll: () => options,
+      body: { classList: { toggle: (name, enabled) => classes.set(name, enabled) } },
+      getElementById: id => elements.get(id)
+    }
+  });
+  assert.deepEqual(options.filter(option => !option.hidden).map(option => option.label), expected);
+  assert.equal(classes.get("supervisor-home"), false);
+  assert.equal(elements.get("back-to-supervisor").hidden, !search);
 }
 console.log("Role permissions and page guards passed.");

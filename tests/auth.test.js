@@ -232,6 +232,21 @@ function runAuthTests(source, existingDateColumns) {
   assert(!post({ action: "eliminarUsuario", usuario: "ADMINDOS", sessionToken: admin2Token }).success,
     "Inactive Supervisor does not allow deleting the last active Supervisor");
   assert(adminPost({ action: "listarUsuarios" }).type === "auth-required", "Demoted Supervisor cannot reuse old session");
+  assert(post({ action: "crearUsuario", usuario: "VENDEDORFULL", vendedor: "Vendedor Full", clave: "role-test", rol: "Full", sessionToken: admin2Token }).success,
+    "Supervisor can create a Full user");
+  const fullSession = login("VENDEDORFULL", "role-test").record;
+  assert(fullSession.rol === "Full" && fullSession.nombre === "Vendedor Full" && api.hasBuildingRole(fullSession.token),
+    "Full login preserves the seller name and permits building operations");
+  assert(post({ action: "listarUsuarios", sessionToken: fullSession.token }).type === "auth-forbidden",
+    "Full cannot administer users");
+  for (const rolVendedor of ["Edificios", "Externos"]) {
+    assert(post({ action: "obtenerVendedores", rolVendedor, sessionToken: admin2Token }).results.includes("Vendedor Full"),
+      "Full appears among the sellers for " + rolVendedor);
+  }
+  assert(post({ action: "actualizarUsuario", usuario: "edificio", rol: "Full", rolAnterior: "Externos", sessionToken: admin2Token }).success,
+    "Supervisor can assign Full to an existing user");
+  assert(post({ action: "actualizarUsuario", usuario: "edificio", rol: "Externos", rolAnterior: "Full", sessionToken: admin2Token }).success,
+    "Supervisor can change the role back from Full");
   for (const role of ["Gerencia", "Backoffice"]) {
     const usuario = role.toUpperCase();
     assert(post({ action: "crearUsuario", usuario, clave: "role-test", rol: role.toLowerCase(), sessionToken: admin2Token }).success,

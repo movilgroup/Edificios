@@ -29,7 +29,7 @@ const services = {
   console: { error() {} }
 };
 const api = new Function(...Object.keys(services), source + `
-  getAuthSession = token => ({terrain: {rol: 'Terreno', nombre: 'Vendedor autenticado'},
+  getAuthSession = token => ({terrain: {rol: 'Terreno', nombre: 'Vendedor autenticado'}, full: {rol: 'Full', nombre: 'Vendedor Full'},
     supervisor: {rol: 'Supervisor', nombre: 'Supervisor autenticado'}, building: {rol: 'Edificios'}}[token] || null);
   submitResponse = (success, message, type) => ({success, message, type});
   readSellers = role => { if (role !== 'Externos') throw new Error('Unexpected seller role'); return ['Vendedor elegido']; };
@@ -118,4 +118,6 @@ assert.equal(request({
 }).success, true);
 assert.equal(rows.at(-1)[5], "Desconoce", "Unknown payment ignores stale amounts");
 assert.deepEqual(rows.at(-1).slice(10, 13), ["Sin datos obtenidos", "", ""], "Unknown debt ignores stale details");
+assert.equal(request({ sessionToken: "full" }).success, true);
+assert.equal(rows.at(-1)[1], "Vendedor Full", "Full surveys use the seller name from the session");
 console.log("Survey registration, validation and authorization checks passed.");

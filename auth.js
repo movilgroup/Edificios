@@ -12,7 +12,7 @@
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
   let expirationTimer;
-  const endpoint = "https://script.google.com/macros/s/AKfycbxExR4kYXzkANgwazQge4bpKUHQpMj1dArEBSlVJVJrXxEMF9B7KpPt2NM6mKRxL9wotA/exec";
+  const endpoint = "https://script.google.com/macros/s/AKfycbw5cU8EATR4UR4RoI0AzkS5v3LF59cj1I-tq54PoIDkqvxI8y-UYtzhOAiC8IDRQuRdHg/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
     comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",
@@ -72,6 +72,7 @@
     const permissions = {
       edificios: ["edificios"],
       externos: ["externos"],
+      full: ["full", "edificios", "externos"],
       supervisor: ["supervisor", "edificios", "externos"]
     };
     return Array.isArray(permissions[assignedRole]) && permissions[assignedRole].includes(requiredRole);
@@ -191,6 +192,7 @@
     }
     if (!isLogin && current && (hasRole("Supervisor") || hasRole("Edificios") || hasRole("Externos"))) {
       const isSupervisor = hasRole("Supervisor");
+      const hasBothModules = hasRole("Edificios") && hasRole("Externos");
       const style = document.createElement("style");
       style.textContent = `
         #supervisor-sidebar, #supervisor-session { display: none; }
@@ -217,7 +219,6 @@
           #supervisor-session { order: -1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 16px 0; text-align: center; font-family: Arial, sans-serif; }
           #supervisor-session p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
           #supervisor-session .profile-name { color: #ef4444; font-size: 15px; font-weight: 600; }
-          #supervisor-session .profile-role { color: #bbb; font-size: 13px; }
         }
         @media (min-width: 1024px) {
           body.has-supervisor-sidebar { padding-left: 252px; padding-top: 148px; }
@@ -236,7 +237,6 @@
           body.has-supervisor-sidebar #supervisor-session { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; top: 24px; right: 32px; max-width: calc(100% - 300px); text-align: right; font-family: Arial, sans-serif; }
           #supervisor-session p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
           #supervisor-session .profile-name { color: #ef4444; font-size: calc(17px - var(--desktop-font-reduction, 0px)); font-weight: 600; max-width: 320px; }
-          #supervisor-session .profile-role { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
           #supervisor-sidebar .sidebar-logout { flex-shrink: 0; margin-top: auto; min-height: 44px; width: 100%; padding: 8px 14px; border: 1px solid #777; border-radius: 8px; background: #333; color: #fff; font: calc(14px - var(--desktop-font-reduction, 0px)) Arial, sans-serif; cursor: pointer; }
           #supervisor-sidebar .sidebar-logout:hover { background: #444; }
           #supervisor-sidebar .sidebar-logout:disabled { opacity: .55; cursor: wait; }
@@ -251,7 +251,7 @@
       sidebarLogo.src = "https://i.postimg.cc/prB8Q5s6/logo-claro.png";
       sidebarLogo.alt = "Claro";
       const nav = document.createElement("nav");
-      nav.setAttribute("aria-label", "Menú de " + (isSupervisor ? "Supervisor" : hasRole("Edificios") ? "Edificios" : "Externos"));
+      nav.setAttribute("aria-label", "Menú de " + (isSupervisor ? "Supervisor" : hasBothModules ? "Full" : hasRole("Edificios") ? "Edificios" : "Externos"));
       const page = window.location.pathname.split("/").pop().toLowerCase();
       const requestedModule = new URLSearchParams(window.location.search).get("modulo");
       const module = ["terreno", "terrero"].includes(requestedModule) ? "externos" : requestedModule;
@@ -259,11 +259,10 @@
         : ["consulta.html", "edificionuevo.html"].includes(page) ? "edificios"
         : ["relevamientos.html", "consultaterreno.html", "accionescomerciales.html"].includes(page) ? "externos"
         : ["edificios", "externos"].includes(module) ? module : "inicio";
-      const navigationItems = isSupervisor ? [
+      const navigationItems = hasBothModules ? [
         ["inicio", "Inicio", "index.html"],
         ["edificios", "Edificios", "index.html?modulo=edificios"],
-        ["externos", "Externos", "index.html?modulo=externos"],
-        ["usuarios", "Administrar usuarios", "Usuarios.html"]
+        ["externos", "Externos", "index.html?modulo=externos"]
       ] : hasRole("Edificios") ? [
         ["inicio", "Inicio", "index.html"],
         ["buscar", "Consulta / Visita", "Consulta.html"],
@@ -274,12 +273,13 @@
         ["nuevo", "Relevamiento", "Relevamientos.html"],
         ["comercial", "Desembarco", "AccionesComerciales.html"]
       ];
+      if (isSupervisor) navigationItems.push(["usuarios", "Administrar usuarios", "Usuarios.html"]);
       navigationItems.forEach(function (item) {
         const link = document.createElement("a");
         link.href = item[2];
         link.textContent = item[1];
         if (menuIcons[item[0]]) link.prepend(createMenuIcon(item[0], "sidebar-icon"));
-        if (isSupervisor ? active === item[0] : page === item[2].toLowerCase() ||
+        if (hasBothModules ? active === item[0] : page === item[2].toLowerCase() ||
             (item[0] === "inicio" && (!page || page === "index.html"))) link.setAttribute("aria-current", "page");
         nav.appendChild(link);
       });
@@ -326,9 +326,6 @@
       const profileName = document.createElement("p");
       profileName.className = "profile-name";
       profileName.textContent = current.nombre || current.usuario;
-      const profileRole = document.createElement("p");
-      profileRole.className = "profile-role";
-      profileRole.textContent = current.rol;
       const logout = document.createElement("button");
       logout.className = "sidebar-logout";
       logout.type = "button";
@@ -337,7 +334,7 @@
         logout.disabled = true;
         window.edificioAuth.logout();
       });
-      profile.append(profileName, profileRole);
+      profile.appendChild(profileName);
       menuPanel.appendChild(logout);
       document.body.prepend(profile);
       document.body.classList.add(isSupervisor ? "has-supervisor-sidebar" : "has-mobile-menu");

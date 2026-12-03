@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const session = edificioAuth.session();
-  if (!session || !["edificios", "supervisor", "gerencia", "backoffice"].includes(session.rol.trim().toLowerCase())) return;
+  if (!session || !["edificios", "full", "supervisor", "gerencia", "backoffice"].includes(session.rol.trim().toLowerCase())) return;
   const isSupervisor = ["supervisor", "gerencia", "backoffice"].includes(session.rol.trim().toLowerCase());
 
   const storageKey = "edificio-visitas-inicio";

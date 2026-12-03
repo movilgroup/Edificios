@@ -249,7 +249,7 @@ function externalLocation_(parameters) {
 
 function saveCommercialAction(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
-  if (!actor || !(normalizeUserRole_(actor.rol) === "Externos" || hasSupervisorRole_(actor.rol))) {
+  if (!actor || !hasExternalRole_(actor.rol)) {
     return submitResponse(false, "Tu rol no tiene acceso a Acciones Comerciales.", "auth-forbidden");
   }
   const text = function (key) { return String(parameters[key] || "").trim(); };
@@ -319,7 +319,7 @@ function saveCommercialAction(parameters) {
 
 function saveTerrainSurvey(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
-  if (!actor || !(normalizeUserRole_(actor.rol) === "Externos" || hasSupervisorRole_(actor.rol))) {
+  if (!actor || !hasExternalRole_(actor.rol)) {
     return submitResponse(false, "Tu rol no tiene acceso a Relevamientos.", "auth-forbidden");
   }
   const text = function (key) { return String(parameters[key] || "").trim(); };
@@ -402,7 +402,7 @@ function searchTerrainSurveys(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
   if (!actor) return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
   const supervisor = hasSupervisorRole_(actor.rol);
-  if (!supervisor && normalizeUserRole_(actor.rol) !== "Externos") {
+  if (!hasExternalRole_(actor.rol)) {
     return submitResponse(false, "Tu rol no tiene acceso a Relevamientos.", "auth-forbidden");
   }
   const normalize = function (value) {
@@ -550,12 +550,16 @@ function getUserAuthVersion_(usuario) {
 
 function normalizeUserRole_(value) {
   const role = String(value || "").trim().toLowerCase();
-  const roles = { edificios: "Edificios", externos: "Externos", terreno: "Externos", terrero: "Externos", supervisor: "Supervisor", gerencia: "Gerencia", backoffice: "Backoffice" };
+  const roles = { edificios: "Edificios", externos: "Externos", terreno: "Externos", terrero: "Externos", full: "Full", supervisor: "Supervisor", gerencia: "Gerencia", backoffice: "Backoffice" };
   return Object.prototype.hasOwnProperty.call(roles, role) ? roles[role] : "";
 }
 
 function hasSupervisorRole_(role) {
   return ["Supervisor", "Gerencia", "Backoffice"].includes(normalizeUserRole_(role));
+}
+
+function hasExternalRole_(role) {
+  return ["Externos", "Full"].includes(normalizeUserRole_(role)) || hasSupervisorRole_(role);
 }
 
 function userSheetText_(value) {
@@ -741,7 +745,7 @@ function manageUsers(parameters) {
 
 function hasBuildingRole(token) {
   const session = getAuthSession(token);
-  return Boolean(session && (normalizeUserRole_(session.rol) === "Edificios" || hasSupervisorRole_(session.rol)));
+  return Boolean(session && (["Edificios", "Full"].includes(normalizeUserRole_(session.rol)) || hasSupervisorRole_(session.rol)));
 }
 
 function login(parameters) {
@@ -829,9 +833,10 @@ function readSellers(requiredRole) {
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
   const roleColumn = headers.findIndex(function (header) { return header.trim().toLowerCase() === "rol"; });
   if (requiredRole && roleColumn < 0) throw new Error("Falta la columna Rol para filtrar vendedores.");
+  const sellerRoles = ["Edificios", "Externos"].includes(requiredRole) ? [requiredRole, "Full"] : [requiredRole];
   const sellers = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues()
     .filter(function (row) { return isActiveUserRow_(row, headers); })
-    .filter(function (row) { return !requiredRole || normalizeUserRole_(row[roleColumn]) === requiredRole; })
+    .filter(function (row) { return !requiredRole || sellerRoles.includes(normalizeUserRole_(row[roleColumn])); })
     .map(function (row) { return row[0].trim(); })
     .filter(Boolean);
   const uniqueSellers = Array.from(new Set(sellers));
@@ -1209,9 +1214,9 @@ function getBuildingData(parameters) {
   };
 }
 
-function validateBuildingData(building) {
+function validateBuildingData(building, sellerAssignedBySession) {
   try {
-    if (!readSellers().includes(building.vendedor)) {
+    if (!sellerAssignedBySession && !readSellers().includes(building.vendedor)) {
       return "Seleccioná un vendedor vigente de la planilla.";
     }
   } catch (error) {
@@ -1303,10 +1308,11 @@ function validateTrackingData(tracking) {
 function saveEdificioNuevo(parameters) {
   const building = getBuildingData(parameters);
   const actor = getAuthSession(parameters.sessionToken);
-  if (actor && normalizeUserRole_(actor.rol) === "Edificios") {
+  const role = actor && normalizeUserRole_(actor.rol);
+  if (role === "Edificios" || role === "Full") {
     building.vendedor = String(actor.nombre || actor.usuario || "").trim();
   }
-  const validationMessage = validateBuildingData(building);
+  const validationMessage = validateBuildingData(building, role === "Full" && Boolean(building.vendedor));
   if (validationMessage) {
     return submitResponse(false, validationMessage);
   }

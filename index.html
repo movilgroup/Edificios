@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261202-ultimo-inicio"></script>
+  <script src="auth.js?v=20261203-full"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -230,7 +230,7 @@
       body.has-supervisor-sidebar.buildings-menu main { max-width: 1280px; padding: 24px 20px 36px; }
       body.has-supervisor-sidebar.buildings-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 64px; }
       body.has-supervisor-sidebar.buildings-menu main > nav { max-width: 650px; }
-      body.buildings-menu #back-to-supervisor { display: none; }
+      body.has-supervisor-sidebar.buildings-menu #back-to-supervisor { display: none; }
     }
 
     .logout-button {
@@ -600,9 +600,9 @@
     </section>
 
     <nav aria-label="Navegación principal">
-      <a href="index.html?modulo=edificios" data-menu="supervisor" data-required-role="Supervisor" hidden>Edificios</a>
-      <a href="index.html?modulo=externos" data-menu="supervisor" data-required-role="Supervisor" hidden>Externos</a>
-      <a href="Usuarios.html" data-menu="supervisor" data-required-role="Supervisor" hidden>Administrar usuarios</a>
+      <a href="index.html?modulo=edificios" data-menu="modulos" data-required-role="Edificios" hidden>Edificios</a>
+      <a href="index.html?modulo=externos" data-menu="modulos" data-required-role="Externos" hidden>Externos</a>
+      <a href="Usuarios.html" data-menu="modulos" data-required-role="Supervisor" hidden>Administrar usuarios</a>
       <a href="Consulta.html" data-menu="edificios" data-required-role="Edificios" data-menu-icon="buscar" hidden>Consulta / Visita</a>
       <a href="EdificioNuevo.html" data-menu="edificios" data-required-role="Edificios" data-menu-icon="nuevo" hidden>Edificio Nuevo</a>
       <a href="ConsultaTerreno.html" data-menu="externos" data-required-role="Externos" data-menu-icon="buscar" hidden>Consulta</a>
@@ -639,25 +639,29 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const supervisor = edificioAuth.hasRole("Supervisor");
+      const canUseBuildings = edificioAuth.hasRole("Edificios");
+      const canUseExternals = edificioAuth.hasRole("Externos");
+      const hasBothModules = canUseBuildings && canUseExternals;
       const requestedModule = new URLSearchParams(window.location.search).get("modulo");
       const requested = ["terreno", "terrero"].includes(requestedModule) ? "externos" : requestedModule;
-      const menu = supervisor && ["edificios", "externos"].includes(requested)
-        ? requested : supervisor ? "supervisor"
-        : edificioAuth.hasRole("Edificios") ? "edificios"
-        : edificioAuth.hasRole("Externos") ? "externos" : "";
+      const menu = hasBothModules
+        ? (["edificios", "externos"].includes(requested) ? requested : "modulos")
+        : canUseBuildings ? "edificios"
+        : canUseExternals ? "externos" : "";
+      const supervisorHome = supervisor && menu === "modulos";
       const options = document.querySelectorAll("[data-menu]");
       document.body.classList.toggle("buildings-menu", menu === "edificios");
       document.body.classList.toggle("terrain-menu", menu === "externos");
-      document.body.classList.toggle("supervisor-home", menu === "supervisor");
+      document.body.classList.toggle("supervisor-home", supervisorHome);
       options.forEach(function (option) {
         option.hidden = option.dataset.menu !== menu || !edificioAuth.hasRole(option.dataset.requiredRole);
       });
       document.getElementById("menu-title").textContent =
         menu === "edificios" ? "Edificios" : menu === "externos" ? "Externos" : "Seleccionar opción";
       document.title = menu === "edificios" ? "Edificios" : menu === "externos" ? "Externos" : "Inicio";
-      if (menu === "supervisor") document.getElementById("menu-title").textContent = "Dashboard";
+      if (supervisorHome) document.getElementById("menu-title").textContent = "Dashboard";
       edificioAuth.addTitleIcon(menu);
-      document.getElementById("back-to-supervisor").hidden = !supervisor || menu === "supervisor";
+      document.getElementById("back-to-supervisor").hidden = !hasBothModules || menu === "modulos";
       document.getElementById("back-to-supervisor").textContent = "Menu";
       document.getElementById("no-role-options").hidden = Array.from(options).some(function (option) { return !option.hidden; });
     });

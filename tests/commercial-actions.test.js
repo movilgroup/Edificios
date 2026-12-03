@@ -32,7 +32,7 @@ const services = {
   console: { error() {} }
 };
 const api = new Function(...Object.keys(services), source + `
-  getAuthSession = token => ({terrain: {rol: 'Terreno', nombre: 'Vendedor autenticado'},
+  getAuthSession = token => ({terrain: {rol: 'Terreno', nombre: 'Vendedor autenticado'}, full: {rol: 'Full', nombre: 'Vendedor Full'},
     supervisor: {rol: 'Supervisor', nombre: 'Supervisor autenticado'}, building: {rol: 'Edificios'}}[token] || null);
   submitResponse = (success, message, type) => ({success, message, type});
   readSellers = role => { if (role !== 'Externos') throw new Error('Unexpected seller role'); return ['Vendedor elegido']; };
@@ -98,4 +98,6 @@ assert.equal(request({ coordenadas: "https://www.google.com/maps/@-25.3,-57.6,16
 assert.deepEqual(rows.at(-1).slice(11, 13), [-25.3, -57.6]);
 for (const coordenadas of ["6G8J+R9", "91, -57.6", "texto"]) assert.equal(request({ coordenadas }).success, false);
 assert.equal(request({ altura: "-1" }).success, false);
+assert.equal(request({ sessionToken: "full" }).success, true);
+assert.equal(rows.at(-1)[1], "Vendedor Full", "Full commercial actions use the seller name from the session");
 console.log("Commercial registration, destination, authorization and validation checks passed.");

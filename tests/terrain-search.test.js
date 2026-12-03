@@ -24,7 +24,7 @@ const sheet = {
 };
 const api = new Function('SpreadsheetApp', 'console', source + `
   getAuthSession = token => ({admin: {rol: 'Supervisor'}, external: {rol: 'Externos', nombre: 'Ana Pérez'},
-    building: {rol: 'Edificios'}, unnamed: {rol: 'Externos'}}[token] || null);
+    full: {rol: 'Full', nombre: 'Ana Pérez'}, building: {rol: 'Edificios'}, unnamed: {rol: 'Externos'}}[token] || null);
   submitResponse = (success, message, type, results) => ({success, message, type, results});
   return {doGet, doPost};
 `)(
@@ -72,6 +72,8 @@ for (const method of ['doGet', 'doPost']) {
   assert.equal(all.results.length, 4);
   assert.deepEqual([...new Set(all.results.map(r => r.tipo))], ['relevamientos', 'accionesComerciales']);
   assert.equal(filteredSearch('external', 'todos').results.length, 2, 'Both sources enforce seller ownership');
+  assert.deepEqual(filteredSearch('full', 'todos').results, filteredSearch('external', 'todos').results,
+    'Full can search both external sources but only sees their own records');
   const invalidStart = reads;
   assert.equal(filteredSearch('admin', 'invalid').success, false);
   assert.equal(reads, invalidStart, 'Invalid selector does not access spreadsheets');

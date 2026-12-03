@@ -23,10 +23,10 @@ const sheet = {
 const spreadsheet = { getSheets: () => [sheet] };
 const api = new Function('SpreadsheetApp', 'LockService', source + `
   readSellers = () => ['Test'];
-  getAuthSession = () => null;
+  getAuthSession = token => token === 'full' ? { rol: 'Full', nombre: 'Vendedor Full' } : null;
   createUniqueId = () => 7;
   submitResponse = (success, message) => ({success, message});
-  return {getBuildingData, saveEdificioNuevo, ensureSheetSchema, HEADERS,
+  return {doPost, getBuildingData, saveEdificioNuevo, ensureSheetSchema, HEADERS,
     HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
 `)(
   { openById: () => spreadsheet },
@@ -68,4 +68,7 @@ for (const empresa of ['TIGO', 'PERSONAL', 'CLARO', 'NEO', 'COPACO', 'Otros']) {
   assert.equal(saved.at(-1)[api.HEADERS.indexOf('EMPRESA')], empresa);
 }
 assert.equal(api.saveEdificioNuevo({ ...parameters, presenciaCompetencia: 'Si', empresa: 'Inventada', promocionCompetencia: 'Sin bonificación' }).success, false);
+const fullRegistration = api.doPost({ parameter: { ...parameters, sessionToken: 'full' } });
+assert.equal(fullRegistration.success, true, fullRegistration.message);
+assert.equal(saved.at(-1)[api.HEADERS.indexOf('VENDEDOR')], 'Vendedor Full', 'Full registration uses the seller name from the session');
 console.log('Out-of-zone defaults, registration and schema migration checks passed.');
