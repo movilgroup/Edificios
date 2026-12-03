@@ -6,6 +6,7 @@ const script = fs.readFileSync(path.join(__dirname, "..", "relevamientos.js"), "
 
 for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["commercial", "Terreno"], ["commercial", "Supervisor"]]) {
   const events = new Map(), nodes = new Map(), timers = new Map();
+  const openedMaps = [];
   let submits = 0, sellerRequests = 0, resets = 0, busy = false, timerId = 0, lastDelay, generatedId = 0;
   const location = { href: "Relevamientos.html" };
   function get(id) {
@@ -43,6 +44,7 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["c
       createElement: () => get("generated-" + (++generatedId)), body: { appendChild() {} } },
     window: {
       location,
+      open: (...args) => openedMaps.push(args),
       addEventListener: (name, handler) => events.set(name, handler),
       setTimeout(handler, delay) {
         lastDelay = delay;
@@ -80,11 +82,25 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["c
   assert.equal(submits, 0);
   {
     const coordinates = get("survey-coordinates");
+    const openMap = get("survey-open-map").handlers.get("click");
+    const prefix = kind === "commercial" ? "commercial-" : "survey-";
+    openMap();
+    assert.deepEqual(openedMaps.pop(), ["https://www.google.com/maps/", "_blank", "noopener,noreferrer"]);
+    get(prefix + "address").value = "Av. España";
+    get("survey-height").value = "123";
+    get(prefix + "city").value = "Asunción";
+    openMap();
+    assert.equal(new URL(openedMaps.pop()[0]).searchParams.get("query"), "Av. España 123 Asunción");
     coordinates.value = " -25.3000, -57.6000 ";
     coordinates.handlers.get("input")();
     assert.equal(coordinates.validationMessage, "");
     assert.equal(get("survey-latitude").value, "-25.3");
     assert.equal(get("survey-longitude").value, "-57.6");
+    openMap();
+    assert.equal(new URL(openedMaps.pop()[0]).searchParams.get("query"), "-25.3,-57.6");
+    coordinates.value = "6g8j+r9 Asunción";
+    openMap();
+    assert.equal(new URL(openedMaps.pop()[0]).searchParams.get("query"), "6G8J+R9 Asunción");
     for (const valid of ["6G8J+R9 Asunción", "8FVC9G8F+6X", "https://www.google.com/maps/@-25.3,-57.6,16z"]) {
       coordinates.value = valid;
       coordinates.handlers.get("input")();

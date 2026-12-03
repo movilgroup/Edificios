@@ -26,6 +26,7 @@
   const coordinatesInput = document.getElementById("survey-coordinates");
   const latitudeInput = document.getElementById("survey-latitude");
   const longitudeInput = document.getElementById("survey-longitude");
+  const openMap = document.getElementById("survey-open-map");
   function parsePlusCode(value) {
     const match = String(value || "").trim().match(/^((?:[23456789CFGHJMPQRVWX]{2}){1,4})\+([23456789CFGHJMPQRVWX]{2,7})(?:\s+(.+))?$/i);
     if (!match) return "";
@@ -53,12 +54,22 @@
     coordinatesInput.setCustomValidity(!value || valid || plusCode ? "" : "Pegá latitud, longitud o un Plus Code válido. Los códigos cortos deben incluir la localidad.");
     latitudeInput.value = valid ? String(latitude) : "";
     longitudeInput.value = valid ? String(longitude) : "";
+    return plusCode || (valid ? latitude + "," + longitude : "");
   }
   if (coordinatesInput) {
     coordinatesInput.addEventListener("input", syncCoordinates);
     coordinatesInput.addEventListener("change", syncCoordinates);
   }
   syncCoordinates();
+  if (openMap) openMap.addEventListener("click", function () {
+    const prefix = isCommercial ? "commercial-" : "survey-";
+    const query = syncCoordinates() || [prefix + "address", "survey-height", prefix + "city"].map(function (id) {
+      return document.getElementById(id).value.trim();
+    }).filter(Boolean).join(" ");
+    const mapUrl = query ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query)
+      : "https://www.google.com/maps/";
+    window.open(mapUrl, "_blank", "noopener,noreferrer");
+  });
   const serviceOptions = Array.from(form.querySelectorAll("[data-service]"));
   const serviceInput = document.getElementById("survey-service");
   function syncServices() {

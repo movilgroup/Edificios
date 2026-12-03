@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <link rel="stylesheet" href="terreno-formularios.css">
+  <link rel="stylesheet" href="terreno-formularios.css?v=20261203-mapa">
 </head>
 <body>
   <div id="loader" role="status" aria-label="Cargando pantalla" hidden>
@@ -43,7 +43,12 @@
       </div>
       <div class="survey-field">
         <label for="survey-coordinates">Coordenadas <span class="survey-required" aria-hidden="true">*</span></label>
-        <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
+        <div class="survey-coordinates-row">
+          <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
+          <button id="survey-open-map" type="button" aria-label="Abrir Google Maps" title="Abrir Google Maps">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          </button>
+        </div>
         <small id="survey-coordinates-hint">Pegá coordenadas de Google Maps o un Plus Code. Los códigos cortos deben incluir la localidad.</small>
         <input id="survey-latitude" name="latitud" type="hidden">
         <input id="survey-longitude" name="longitud" type="hidden">
@@ -151,6 +156,6 @@
   </footer>
   </main>
   <script src="terreno-formularios-loader.js"></script>
-  <script src="relevamientos.js?v=20261202-direccion-plus"></script>
+  <script src="relevamientos.js?v=20261203-mapa"></script>
 </body>
 </html>
