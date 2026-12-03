@@ -333,12 +333,21 @@
     editForm.elements.clave.value = "";
     run(async function () {
       const response = await request("actualizarUsuario", values);
-      if (response.record && response.record.sessionInvalidated) {
+      const record = response.record;
+      if (record && record.user) {
+        users = users.map(function (user) {
+          return user.usuario === values.usuario ? record.user : user;
+        });
+        render();
+      }
+      if (record && record.sessionInvalidated) {
         showStatus("Cambios guardados. Ingresá nuevamente con tus datos actualizados.");
         return { sessionInvalidated: true };
       }
-      try { await loadUsers(); }
-      catch (_) { showStatus(response.message + " No se pudo actualizar la lista. Pulsá Actualizar lista.", true); }
+      if (!record || !record.user) {
+        try { await loadUsers(); }
+        catch (_) { showStatus(response.message + " No se pudo actualizar la lista. Pulsá Actualizar lista.", true); }
+      }
     }, "Guardando cambios...", true);
   });
   editor.addEventListener("cancel", function (event) { if (busy) event.preventDefault(); });
