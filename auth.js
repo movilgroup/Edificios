@@ -272,7 +272,7 @@
         ["inicio", "Inicio", "index.html"],
         ["buscar", "Consulta", "ConsultaTerreno.html"],
         ["nuevo", "Relevamiento", "Relevamientos.html"],
-        ["comercial", "Acciones Comerciales", "AccionesComerciales.html"]
+        ["comercial", "Desembarco", "AccionesComerciales.html"]
       ];
       navigationItems.forEach(function (item) {
         const link = document.createElement("a");
