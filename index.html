@@ -167,8 +167,10 @@
       .building-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
       .building-shortcuts a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px; border-radius: 14px; background: #d72d32; color: #fff; text-decoration: none; }
       .building-shortcuts a:hover { background: #e13a3f; }
-      .building-shortcuts a:last-child { background: #218739; }
-      .building-shortcuts a:last-child:hover { background: #279c43; }
+      main > nav > a:is([data-menu-icon="nuevo"], [data-menu-icon="comercial"]),
+      .building-shortcuts a[data-menu-icon="nuevo"] { background: #218739; }
+      main > nav > a:is([data-menu-icon="nuevo"], [data-menu-icon="comercial"]):hover,
+      .building-shortcuts a[data-menu-icon="nuevo"]:hover { background: #279c43; }
       .building-browser { border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 22px; }
       .building-browser label { display: block; margin-bottom: 10px; font-size: calc(18px - var(--desktop-font-reduction, 0px)); }
       #dashboard-building-search { width: 100%; min-width: 0; padding: 13px; font: inherit; font-size: calc(16px - var(--desktop-font-reduction, 0px)); color: #fff; background: #242424; border: 1px solid #666; border-radius: 9px; }
@@ -223,8 +225,6 @@
       #terrain-sellers-table .terrain-table-empty { text-align: center; color: #bbb; }
       body.terrain-menu main > nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
       body.terrain-menu main > nav > a[data-menu="externos"] { min-width: 0; min-height: 52px; padding: 12px; font: inherit; border-radius: 14px; overflow-wrap: anywhere; }
-      body.terrain-menu main > nav > a[href="Relevamientos.html"] { background: #218739; }
-      body.terrain-menu main > nav > a[href="Relevamientos.html"]:hover { background: #279c43; }
       body.has-supervisor-sidebar.terrain-menu #back-to-supervisor { display: none; }
       body.desktop-page.has-supervisor-sidebar.buildings-menu { padding-top: 24px; }
       body.has-supervisor-sidebar.buildings-menu main { max-width: 1280px; padding: 24px 20px 36px; }
@@ -600,8 +600,8 @@
     </section>
 
     <nav aria-label="Navegación principal">
-      <a href="index.html?modulo=edificios" data-menu="modulos" data-required-role="Edificios" hidden>Edificios</a>
-      <a href="index.html?modulo=externos" data-menu="modulos" data-required-role="Externos" hidden>Externos</a>
+      <a href="index.html?modulo=edificios" data-menu="modulos" data-required-role="Edificios" data-menu-icon="edificios" hidden>Edificios</a>
+      <a href="index.html?modulo=externos" data-menu="modulos" data-required-role="Externos" data-menu-icon="externos" hidden>Externos</a>
       <a href="Usuarios.html" data-menu="modulos" data-required-role="Supervisor" hidden>Administrar usuarios</a>
       <a href="Consulta.html" data-menu="edificios" data-required-role="Edificios" data-menu-icon="buscar" hidden>Consulta / Visita</a>
       <a href="EdificioNuevo.html" data-menu="edificios" data-required-role="Edificios" data-menu-icon="nuevo" hidden>Edificio Nuevo</a>
