@@ -285,10 +285,10 @@ function saveCommercialAction(parameters) {
     "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"];
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const spreadsheet = SpreadsheetApp.openById(COMMERCIAL_SPREADSHEET_ID);
     const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
     if (!sheet) throw new Error("No se encontró la pestaña de Acciones Comerciales gid=0.");
+    lock.waitLock(30000);
     if (sheet.getLastRow() === 0) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     } else {
@@ -297,7 +297,7 @@ function saveCommercialAction(parameters) {
           currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; })) {
         throw new Error("Los encabezados de Acciones Comerciales no coinciden.");
       }
-      sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
+      if (!sameHeaders(currentHeaders, headers)) sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
@@ -308,6 +308,7 @@ function saveCommercialAction(parameters) {
       safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates)
     ]]);
     sheet.getRange(row, 9).setNumberFormat("#,##0");
+    SpreadsheetApp.flush();
     return submitResponse(true, "Acción comercial registrada correctamente.", "commercial-submit");
   } catch (error) {
     console.error(error);
@@ -365,10 +366,10 @@ function saveTerrainSurvey(parameters) {
     "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"];
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const spreadsheet = SpreadsheetApp.openById(TERRAIN_SPREADSHEET_ID);
     const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
     if (!sheet) throw new Error("No se encontró la pestaña de Relevamientos gid=0.");
+    lock.waitLock(30000);
     if (sheet.getLastRow() === 0) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     } else {
@@ -377,7 +378,7 @@ function saveTerrainSurvey(parameters) {
           currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; })) {
         throw new Error("Los encabezados de Relevamientos no coinciden.");
       }
-      sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
+      if (!sameHeaders(currentHeaders, headers)) sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
@@ -389,6 +390,7 @@ function saveTerrainSurvey(parameters) {
     ]]);
     sheet.getRange(row, 6).setNumberFormat("#,##0");
     sheet.getRange(row, 13).setNumberFormat("#,##0");
+    SpreadsheetApp.flush();
     return submitResponse(true, "Relevamiento registrado correctamente.", "survey-submit");
   } catch (error) {
     console.error(error);
@@ -410,7 +412,12 @@ function searchTerrainSurveys(parameters) {
       .toLowerCase().trim().replace(/\s+/g, " ");
   };
   const query = normalize(parameters.nombre);
-  if (!query || query.length > 200) return submitResponse(false, "Ingresá un nombre válido para buscar.", "terrain-search", []);
+  const byLoadDate = Object.prototype.hasOwnProperty.call(parameters, "fechaCarga");
+  const loadDate = String(parameters.fechaCarga || "").trim();
+  if (byLoadDate ? (!loadDate || normalizeSearchDate(loadDate) !== loadDate) : (!query || query.length > 200)) {
+    const message = byLoadDate ? "Seleccioná una fecha de carga válida." : "Ingresá un nombre válido para buscar.";
+    return submitResponse(false, message, "terrain-search", []);
+  }
   const type = String(parameters.tipo || "relevamientos");
   if (!["todos", "relevamientos", "accionesComerciales"].includes(type)) {
     return submitResponse(false, "Seleccioná un tipo de registro válido.", "terrain-search", []);
@@ -429,7 +436,9 @@ function searchTerrainSurveys(parameters) {
       const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalize);
       const nameColumn = headers.indexOf("nombre y apellido");
       const sellerColumn = headers.indexOf("vendedor");
+      const dateColumn = headers.indexOf("fecha");
       if (nameColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas NOMBRE Y APELLIDO y VENDEDOR.");
+      if (byLoadDate && dateColumn < 0) throw new Error("Falta la columna FECHA.");
       const actorName = normalize(actor.nombre || actor.usuario);
       const fields = source.tipo === "accionesComerciales" ? [
         ["fecha", "fecha"], ["vendedor", "vendedor"], ["supervisor", "supervisor"],
@@ -449,9 +458,13 @@ function searchTerrainSurveys(parameters) {
       ];
       const columns = fields.map(function (field) { return [field[0], headers.indexOf(field[1])]; });
       if (sheet.getLastRow() > 1) {
-        sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues().forEach(function (row) {
-          if (!normalize(row[nameColumn]).includes(query)) return;
+        const rowCount = sheet.getLastRow() - 1;
+        const dates = byLoadDate ? sheet.getRange(2, dateColumn + 1, rowCount, 1).getValues() : [];
+        const timeZone = byLoadDate ? spreadsheet.getSpreadsheetTimeZone() : "";
+        sheet.getRange(2, 1, rowCount, headers.length).getDisplayValues().forEach(function (row, rowIndex) {
           if (!supervisor && (!actorName || normalize(row[sellerColumn]) !== actorName)) return;
+          const name = normalize(row[nameColumn]);
+          if (!name || (byLoadDate ? normalizeSearchDate(dates[rowIndex][0], timeZone) !== loadDate : !name.includes(query))) return;
           const record = { tipo: source.tipo };
           columns.forEach(function (field) {
             record[field[0]] = field[1] < 0 ? "" : row[field[1]];
@@ -491,7 +504,7 @@ function listTerrainSurveys(parameters) {
           if (row.every(function (value) { return value === ""; })) return;
           const seller = String(row[sellerColumn] || "").trim().replace(/\s+/g, " ");
           results.push({
-            fecha: normalizeVisitSearchDate(row[dateColumn], timeZone),
+            fecha: normalizeSearchDate(row[dateColumn], timeZone),
             vendedor: seller,
             supervisor: supervisors.get(seller.toLocaleLowerCase("es")) || ""
           });
@@ -579,9 +592,10 @@ function isActiveUserRow_(row, headers) {
 }
 
 function manageUsers(parameters) {
-  const lock = LockService.getScriptLock();
+  const listing = parameters.action === "listarUsuarios";
+  const lock = listing ? null : LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
+    if (lock) lock.waitLock(30000);
     const actor = getAuthSession(parameters.sessionToken);
     if (!actor) return submitResponse(false, "Ingresá nuevamente.", "auth-required");
     if (!hasSupervisorRole_(actor.rol)) {
@@ -616,7 +630,15 @@ function manageUsers(parameters) {
         ultimoInicioSesion: lastLoginColumn < 0 ? "" : String(row[lastLoginColumn] || "").trim()
       };
     }
-    if (parameters.action === "listarUsuarios") {
+    if (listing) {
+      if (parameters.estado === "todos") {
+        const groups = { activos: [], inactivos: [] };
+        rows.forEach(function (row) {
+          if (!row[userColumn].trim()) return;
+          groups[isActiveUserRow_(row, headers) ? "activos" : "inactivos"].push(publicUser(row));
+        });
+        return submitResponse(true, "Usuarios cargados.", "users-admin", [], { action: parameters.action, grupos: groups });
+      }
       const inactive = parameters.estado === "inactivos";
       return submitResponse(true, "Usuarios cargados.", "users-admin", rows.filter(function (row) {
         return row[userColumn].trim() && isActiveUserRow_(row, headers) !== inactive;
@@ -739,7 +761,7 @@ function manageUsers(parameters) {
     console.error("No se pudo completar la administración de usuarios.");
     return submitResponse(false, "No se pudieron guardar o cargar los usuarios. Revisá los permisos y encabezados de la planilla.", "users-admin");
   } finally {
-    if (lock.hasLock()) lock.releaseLock();
+    if (lock && lock.hasLock()) lock.releaseLock();
   }
 }
 
@@ -756,7 +778,7 @@ function login(parameters) {
   }
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(30000);
     const cache = CacheService.getScriptCache();
     const attemptKey = "login-attempt:" + Utilities.base64EncodeWebSafe(
       Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, usuario.toLowerCase()));
@@ -769,14 +791,15 @@ function login(parameters) {
     const sheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID).getSheets().find(function (candidate) {
       return candidate.getSheetId() === SELLERS_SHEET_ID;
     });
-    if (!sheet || sheet.getLastRow() < 2) throw new Error("No hay usuarios configurados.");
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+    const lastRow = sheet ? sheet.getLastRow() : 0;
+    if (lastRow < 2) throw new Error("No hay usuarios configurados.");
+    const rows = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getDisplayValues();
+    const headers = rows.shift()
       .map(function (value) { return value.trim().toLowerCase(); });
     const userColumn = headers.indexOf("usuario");
     const passwordColumn = headers.indexOf("clave");
     const roleColumn = headers.indexOf("rol");
     if (userColumn < 0 || passwordColumn < 0 || roleColumn < 0) throw new Error("Faltan las columnas Usuario, Clave y Rol.");
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues();
     const matches = rows.filter(function (row) {
       return row[userColumn].trim().toUpperCase() === usuario.toUpperCase() && isActiveUserRow_(row, headers);
     });
@@ -893,13 +916,13 @@ function findBuildingRow(sheet, id) {
     .indexOf(id);
 }
 
-function normalizeVisitSearchDate(value, timeZone) {
+function normalizeSearchDate(value, timeZone) {
   if (value instanceof Date) {
     return Number.isFinite(value.getTime())
       ? Utilities.formatDate(value, timeZone, "yyyy-MM-dd") : "";
   }
   const text = String(value || "").trim();
-  const localDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  const localDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/.exec(text);
   const isoDate = localDate
     ? localDate[3] + "-" + localDate[2].padStart(2, "0") + "-" + localDate[1].padStart(2, "0")
     : text;
@@ -907,6 +930,20 @@ function normalizeVisitSearchDate(value, timeZone) {
   const date = new Date(isoDate + "T00:00:00Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate
     ? isoDate : "";
+}
+
+function getBuildingReadSheet_(spreadsheet) {
+  const existing = ensureSheetSchema(spreadsheet, true);
+  if (existing) return existing;
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    const sheet = ensureSheetSchema(spreadsheet);
+    SpreadsheetApp.flush();
+    return sheet;
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
 }
 
 function searchBuildings(parameters) {
@@ -917,18 +954,19 @@ function searchBuildings(parameters) {
   const query = rawQuery.toLowerCase();
   const isIdSearch = criterion === "id";
   const isVisitSearch = criterion === "fechaProximaVisita";
-  if (!isListing && (!["nombre", "direccion", "fechaProximaVisita", "id"].includes(criterion) || !query)) {
-    return submitResponse(false, "Sin visitas programadas.", "consulta-search", []);
+  const isLoadDateSearch = criterion === "fechaCarga";
+  const isDateSearch = isVisitSearch || isLoadDateSearch;
+  if (!isListing && isDateSearch && (!query || normalizeSearchDate(query) !== query)) {
+    const message = isLoadDateSearch ? "Seleccioná una fecha de carga válida." : "Seleccioná una fecha válida para buscar próximas visitas.";
+    return submitResponse(false, message, responseType, []);
   }
-  if (isVisitSearch && (!/^\d{4}-\d{2}-\d{2}$/.test(query) || normalizeVisitSearchDate(query) !== query)) {
-    return submitResponse(false, "Seleccioná una fecha válida para buscar próximas visitas.", "consulta-search", []);
+  if (!isListing && (!query || !["nombre", "direccion", "fechaProximaVisita", "fechaCarga", "id"].includes(criterion))) {
+    return submitResponse(false, "Ingresá un criterio y un texto para buscar.", responseType, []);
   }
 
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
-    const sheet = ensureSheetSchema(spreadsheet);
+    const sheet = getBuildingReadSheet_(spreadsheet);
     const lastRow = sheet.getLastRow();
     const matchingIndex = isIdSearch ? findBuildingRow(sheet, rawQuery) : -1;
     const rows = isIdSearch
@@ -945,9 +983,9 @@ function searchBuildings(parameters) {
     const visitColumn = HEADERS.indexOf("FECHA PROXIMA VISITA");
     const visitDates = (isVisitSearch || isListing) && rows.length
       ? sheet.getRange(2, visitColumn + 1, rows.length, 1).getValues() : [];
-    const surveyDates = isListing && rows.length
+    const surveyDates = (isLoadDateSearch || isListing) && rows.length
       ? sheet.getRange(2, HEADERS.indexOf("FECHA") + 1, rows.length, 1).getValues() : [];
-    const timeZone = isVisitSearch || isListing ? spreadsheet.getSpreadsheetTimeZone() : "";
+    const timeZone = isDateSearch || isListing ? spreadsheet.getSpreadsheetTimeZone() : "";
     const today = isListing ? Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd") : "";
     const sellerSupervisors = isListing && rows.length ? readSellerSupervisors_() : new Map();
     const matches = rows.reduce(function (results, row, rowIndex) {
@@ -957,8 +995,8 @@ function searchBuildings(parameters) {
         .join(" ");
       const id = row[idColumn].trim();
       const value = criterion === "nombre" ? nombre : direccion;
-      const matchesQuery = isListing || (isIdSearch ? id === rawQuery : isVisitSearch
-        ? normalizeVisitSearchDate(visitDates[rowIndex][0], timeZone) === query
+      const matchesQuery = isListing || (isIdSearch ? id === rawQuery : isDateSearch
+        ? normalizeSearchDate((isVisitSearch ? visitDates : surveyDates)[rowIndex][0], timeZone) === query
         : value.toLowerCase().includes(query));
       if (id && matchesQuery) {
         const result = {
@@ -972,8 +1010,8 @@ function searchBuildings(parameters) {
           fechaProximaVisita: row[HEADERS.indexOf("FECHA PROXIMA VISITA")].trim()
         };
         if (isListing) {
-          result.visitaHoy = normalizeVisitSearchDate(visitDates[rowIndex][0], timeZone) === today;
-          result.fechaRelevamiento = normalizeVisitSearchDate(surveyDates[rowIndex][0], timeZone);
+          result.visitaHoy = normalizeSearchDate(visitDates[rowIndex][0], timeZone) === today;
+          result.fechaRelevamiento = normalizeSearchDate(surveyDates[rowIndex][0], timeZone);
           result.puntoBonificado = row[HEADERS.indexOf("PUNTO BONIFICADO?")].trim();
           result.cableado = row[HEADERS.indexOf("CABLEADO")].trim();
           result.vendedor = row[HEADERS.indexOf("VENDEDOR")].trim();
@@ -1013,10 +1051,6 @@ function searchBuildings(parameters) {
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudo buscar en la planilla.", responseType, []);
-  } finally {
-    if (lock.hasLock()) {
-      lock.releaseLock();
-    }
   }
 }
 
@@ -1026,11 +1060,9 @@ function getBuildingForEdit(parameters) {
     return submitResponse(false, "Falta el ID del edificio.", "edificio-edit-load", [], null);
   }
 
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
-    const sheet = ensureSheetSchema(spreadsheet);
+    const sheet = getBuildingReadSheet_(spreadsheet);
     const matchingIndex = findBuildingRow(sheet, id);
     if (matchingIndex === -1) {
       return submitResponse(false, "No se encontró un edificio con ese ID.", "edificio-edit-load", [], null);
@@ -1063,10 +1095,6 @@ function getBuildingForEdit(parameters) {
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudo cargar el edificio.", "edificio-edit-load", [], null);
-  } finally {
-    if (lock.hasLock()) {
-      lock.releaseLock();
-    }
   }
 }
 
@@ -1089,11 +1117,9 @@ function getBuildingTechnicalSheet(parameters) {
     return submitResponse(false, "Falta el ID del edificio.", "edificio-technical-sheet", [], null);
   }
 
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
-    const sheet = ensureSheetSchema(spreadsheet);
+    const sheet = getBuildingReadSheet_(spreadsheet);
     const matchingIndex = findBuildingRow(sheet, id);
     if (matchingIndex === -1) {
       return submitResponse(false, "No se encontró un edificio con ese ID.", "edificio-technical-sheet", [], null);
@@ -1151,10 +1177,6 @@ function getBuildingTechnicalSheet(parameters) {
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudo cargar la ficha técnica.", "edificio-technical-sheet", [], null);
-  } finally {
-    if (lock.hasLock()) {
-      lock.releaseLock();
-    }
   }
 }
 
@@ -1362,6 +1384,7 @@ function saveEdificioNuevo(parameters) {
       safeSheetText(building.calleTransversal)
     ]);
 
+    SpreadsheetApp.flush();
     return submitResponse(true, "Registro guardado. ID asignado: " + id);
   } catch (error) {
     console.error(error);
@@ -1434,6 +1457,7 @@ function updateEdificio(parameters) {
       incrementBuildingVisit(sheet, rowNumber);
     }
 
+    SpreadsheetApp.flush();
     return submitResponse(true, "Edificio actualizado. ID: " + id);
   } catch (error) {
     console.error(error);
@@ -1497,6 +1521,7 @@ function saveConsulta(parameters) {
       incrementBuildingVisit(sheet, rowNumber);
     }
 
+    SpreadsheetApp.flush();
     return submitResponse(true, "Consulta guardada para el edificio " + id + ".", "consulta-submit");
   } catch (error) {
     console.error(error);
@@ -1508,7 +1533,7 @@ function saveConsulta(parameters) {
   }
 }
 
-function ensureSheetSchema(spreadsheet) {
+function ensureSheetSchema(spreadsheet, readOnly) {
   const sheet = spreadsheet.getSheets().find(function (candidate) {
     return candidate.getSheetId() === TARGET_SHEET_ID;
   });
@@ -1516,7 +1541,9 @@ function ensureSheetSchema(spreadsheet) {
     throw new Error("No se encontró la pestaña de destino gid=0.");
   }
 
-  if (sheet.getName() !== SHEET_NAME) {
+  const needsRename = sheet.getName() !== SHEET_NAME;
+  if (readOnly && needsRename) return null;
+  if (needsRename) {
     const conflictingSheet = spreadsheet.getSheetByName(SHEET_NAME);
     if (conflictingSheet && conflictingSheet.getSheetId() !== TARGET_SHEET_ID) {
       conflictingSheet.setName(getArchiveSheetName(spreadsheet));
@@ -1533,6 +1560,7 @@ function ensureSheetSchema(spreadsheet) {
   if (sameHeaders(currentHeaders, HEADERS)) {
     return sheet;
   }
+  if (readOnly) return null;
 
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_CROSS_STREET)) {
     sheet.insertColumnAfter(currentHeaders.length);

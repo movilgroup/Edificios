@@ -93,6 +93,22 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
     get("home-date").value = "";
     dispatch({type: "home-date-changed"});
     assert.equal(get("home-terrain-bars").hidden, false, "Clearing shows all terrain records");
+
+    context.window.terrenoDashboard.setRecords([
+      {fecha: "2026-11-30", vendedor: "Ana"},
+      {fecha: "2026-11-30", vendedor: "Bruno"},
+      {fecha: "2026-12-01", vendedor: "Bruno"},
+      {fecha: "2026-12-01", vendedor: ""}
+    ]);
+    const columns = () => get("home-terrain-bars").children.map(row => row.children[0].children[0]);
+    const highlighted = () => columns().filter(bar => bar.className.includes("home-terrain-column-leader"));
+    assert.deepEqual(highlighted().map(bar => bar.children[0].textContent), [2], "Only the leading seller has its count inside the highlighted bar");
+    get("home-date").value = "2026-11-30";
+    dispatch({type: "home-date-changed"});
+    assert.equal(highlighted().length, 2, "Both sellers are highlighted if tied on the selected day");
+    get("home-date").value = "2026-12-01";
+    dispatch({type: "home-date-changed"});
+    assert.equal(highlighted().length, 1, "Records without a seller cannot be highlighted");
   }
   context.window.terrenoData.reload(); context.window.terrenoData.reload();
   assert.equal(requests.length, 2, "Concurrent retries cannot duplicate requests");

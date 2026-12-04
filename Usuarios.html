@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111111">
   <title>Administrar usuarios</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <script src="auth.js?v=20261203-full"></script>
+  <script src="auth.js?v=20261204-apps-script"></script>
   <style>
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -35,10 +35,6 @@
     button:disabled { opacity: .55; cursor: wait; }
     .secondary { background: #333; border: 1px solid #777; }
     .secondary:hover { background: #444; }
-    #toggle-users { background: #800020; border-color: #800020; color: #fff; }
-    #toggle-users:hover { background: #9b0027; border-color: #9b0027; }
-    #toggle-users.show-active { background: #87ceeb; border-color: #87ceeb; color: #111; }
-    #toggle-users.show-active:hover { background: #a1ddf5; border-color: #a1ddf5; }
     #create-user-form button[type="submit"] { background: #218739; }
     #create-user-form button[type="submit"]:hover { background: #279c43; }
     #create-user-form button[type="reset"] { background: #1769c2; }
@@ -65,10 +61,12 @@
     #admin-status { min-height: 24px; margin: 16px 0; color: #eee; overflow-wrap: anywhere; }
     #admin-status[data-error="true"] { color: #ffc5c5; }
     #admin-status:empty { display: none; }
-    .list-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
-    .list-header h2 { margin: 0; }
-    .list-tools { display: flex; gap: 8px; }
-    .list-tools button { min-height: 40px; padding: 10px 12px; font-size: calc(13px - var(--desktop-font-reduction, 0px)); white-space: nowrap; }
+    .list-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .list-tools button { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 10px 12px; font-size: calc(13px - var(--desktop-font-reduction, 0px)); }
+    .list-tools button[aria-pressed="true"] { background: #d72d32; border-color: #ff969b; }
+    .list-tools button[aria-pressed="true"]:hover { background: #e13a3f; }
+    .user-count { min-width: 24px; padding: 2px 6px; border-radius: 99px; background: #1b1b1b; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #user-results { margin-top: 18px; }
     #user-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
     .user-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid #494949; border-radius: 10px; }
     .user-card div { min-width: 0; overflow-wrap: anywhere; }
@@ -181,9 +179,7 @@
       .users-columns .user-card { flex-wrap: wrap; }
       .users-columns .user-actions { margin-left: auto; }
     }
-    @media (min-width: 1024px) and (max-width: 1279px) {
-      .users-columns .list-header { flex-wrap: wrap; }
-    }
+    @media (max-width: 1023px) { .list-tools { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 600px) {
       #create-fields .fields { grid-template-columns: 1fr; }
       header { flex-wrap: nowrap; gap: 10px; }
@@ -224,11 +220,18 @@
       </form>
     </section>
     <section aria-labelledby="users-title">
-      <div class="list-header"><h2 id="users-title">Usuarios</h2><div class="list-tools"><button id="refresh-users" class="secondary" type="button">Actualizar lista</button><button id="toggle-users" class="secondary" type="button" aria-controls="user-list">Inactivos</button></div></div>
-      <label for="user-search">Buscar por usuario, nombre o rol</label>
-      <input id="user-search" type="search" placeholder="Buscar usuario" autocomplete="off">
-      <ul id="user-list"></ul>
-      <p id="empty-users" hidden>No hay usuarios para mostrar.</p>
+      <h2 id="users-title">Usuarios</h2>
+      <div class="list-tools">
+        <button id="active-users" class="secondary" type="button" aria-controls="user-results" aria-pressed="false">Activos <span id="active-count" class="user-count">—</span></button>
+        <button id="inactive-users" class="secondary" type="button" aria-controls="user-results" aria-pressed="false">Inactivos <span id="inactive-count" class="user-count">—</span></button>
+        <button id="refresh-users" class="secondary" type="button">Actualizar lista</button>
+      </div>
+      <div id="user-results" hidden>
+        <label for="user-search">Buscar por usuario, nombre o rol</label>
+        <input id="user-search" type="search" placeholder="Buscar usuario" autocomplete="off">
+        <ul id="user-list"></ul>
+        <p id="empty-users" role="status" hidden>No hay usuarios para mostrar.</p>
+      </div>
     </section>
     </div>
     <footer>© MovilGroup 2026. Todos los derechos reservados.</footer>
@@ -256,6 +259,6 @@
       <div class="actions"><button id="cancel-delete" class="secondary" type="button">Cancelar</button><button class="delete-user" type="submit">Eliminar usuario</button></div>
     </form>
   </dialog>
-  <script src="usuarios.js?v=20261203-rol-listado"></script>
+  <script src="usuarios.js?v=grupos-usuarios-2"></script>
 </body>
 </html>

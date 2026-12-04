@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <script src="auth.js?v=20261203-full"></script>
+  <script src="auth.js?v=20261204-apps-script"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
   <title>Consultar relevamiento</title>
@@ -19,11 +19,16 @@
     form { display: grid; gap: 0.75rem; }
     label { color: #ccc; }
     input, select { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+    .search-input-wrap { display: flex; position: relative; }
+    .search-input-wrap.has-calendar > input { border-radius: 8px 0 0 8px; }
+    #terrain-search-calendar { flex: 0 0 3rem; min-height: 0; border-radius: 0 8px 8px 0; }
+    #terrain-search-date-picker { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
     .search-types { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; border: 0; }
     .search-types legend { color: #ccc; margin-bottom: 0.5rem; }
     .search-types label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
     .search-types input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: #d72d32; }
     .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    #terrain-search-menu .menu { grid-column: 1 / -1; }
     button, .button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.25rem; padding: 0.65rem 0.75rem; border: 0; border-radius: 0.875rem; background: #d72d32; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
     button:hover, .button:hover { background: #e13a3f; }
     .menu { background: #666; }
@@ -46,6 +51,7 @@
     #search-loader .logo-fill::after { content: ""; position: absolute; inset: -50%; background: linear-gradient(120deg, transparent, rgba(255,255,255,0.4), transparent); animation: search-logo-shine 2.2s ease-in-out infinite; }
     @keyframes search-logo-fill { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
     @keyframes search-logo-shine { from { transform: translateX(-100%) rotate(25deg); } to { transform: translateX(100%) rotate(25deg); } }
+    @media (max-width: 1023px) { #terrain-search-menu .actions { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 600px) { .logo { width: min(32vw, 120px); margin-bottom: 24px; } }
   </style>
 </head>
@@ -59,10 +65,11 @@
   <main>
     <img class="logo" src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="Claro">
     <h1>Consultar relevamiento</h1>
-    <p class="description">Buscá relevamientos y acciones comerciales de Externos por nombre.</p>
+    <p class="description">Buscá relevamientos y acciones comerciales de Externos por nombre o fecha de carga.</p>
     <section id="terrain-search-menu" aria-label="Opciones de búsqueda">
       <div class="actions">
         <button id="terrain-search-by-name" type="button">Nombre</button>
+        <button id="terrain-search-by-date" type="button">Fecha Carga</button>
         <a class="button menu" href="index.html?modulo=externos">Menu</a>
       </div>
     </section>
@@ -72,8 +79,14 @@
         <label><input id="terrain-search-surveys" type="checkbox" checked>Relevamiento</label>
         <label><input id="terrain-search-commercial" type="checkbox" checked>Acciones Comerciales</label>
       </fieldset>
-      <label for="terrain-search-name">Buscar por Nombre</label>
-      <input id="terrain-search-name" name="nombre" type="search" placeholder="Ingresá el nombre" required maxlength="200" autocomplete="off">
+      <label id="terrain-search-label" for="terrain-search-query">Buscar por Nombre</label>
+      <div class="search-input-wrap">
+        <input id="terrain-search-query" type="search" placeholder="Ingresá el nombre" required maxlength="200" autocomplete="off">
+        <button id="terrain-search-calendar" type="button" aria-label="Seleccionar fecha en el calendario" hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"></path></svg>
+        </button>
+        <input id="terrain-search-date-picker" type="date" tabindex="-1" aria-label="Calendario de búsqueda" hidden>
+      </div>
       <div class="actions">
         <button type="submit">Buscar</button>
         <button id="terrain-search-back" class="menu" type="button">Menu</button>
@@ -83,6 +96,7 @@
     <section id="terrain-search-results" aria-label="Resultados de búsqueda" aria-live="polite"></section>
     <footer class="site-footer"><p>© MovilGroup 2026. Todos los derechos reservados.</p></footer>
   </main>
-  <script src="consulta-terreno.js?v=20261202-fecha-servicios"></script>
+  <script src="fecha-busqueda.js"></script>
+  <script src="consulta-terreno.js?v=fecha-carga"></script>
 </body>
 </html>

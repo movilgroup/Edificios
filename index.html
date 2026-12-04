@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261203-full"></script>
+  <script src="auth.js?v=20261204-apps-script"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -139,6 +139,8 @@
       .home-terrain-column-track { height: 200px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid #666; background: repeating-linear-gradient(to top, #383838 0, #383838 1px, transparent 1px, transparent 25%); }
       .home-terrain-column { position: relative; width: 60%; max-width: 64px; min-height: 2px; border-radius: 5px 5px 0 0; }
       .home-terrain-count { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 6px; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      .home-terrain-column-leader { min-height: 26px; }
+      .home-terrain-column-leader .home-terrain-count { top: 6px; bottom: auto; padding: 0; color: #211700; font-weight: 700; }
       .home-terrain-seller { display: block; margin-top: 12px; min-height: 34px; overflow-wrap: anywhere; }
       #home-terrain-pie-content { display: flex; flex-direction: column; align-items: center; gap: 24px; }
       #home-terrain-pie { width: min(72.9%, 174.96px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 1px #444; }
@@ -153,12 +155,14 @@
       .building-summary, .building-browser { min-width: 0; }
       .building-counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
       .building-counter { border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 20px; }
+      .building-counters .building-counter { text-align: center; }
       .building-counter span { display: block; color: #bbb; line-height: 1.5; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
       .building-counter strong { display: block; margin-top: 12px; color: #fff; font-size: calc(36px - var(--desktop-font-reduction, 0px)); }
-      .building-counter-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
       .building-seller-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
       .building-seller-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
       #dashboard-building-seller { min-width: 0; max-width: 100%; padding: 8px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+      #dashboard-building-seller:has(> option:checked:not([value=""])) { background: #d72d32; border-color: #d72d32; }
+      #dashboard-building-seller option { background: #242424; }
       .building-date-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
       .building-date-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
       #dashboard-building-date { color-scheme: dark; min-width: 0; max-width: 100%; padding: 8px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
@@ -353,8 +357,25 @@
       body:not(.has-supervisor-sidebar) #buildings-dashboard,
       body:not(.has-supervisor-sidebar) #terrain-dashboard { display: none; }
       body.buildings-menu:not(.has-supervisor-sidebar) main > nav { display: grid; }
-      body.has-supervisor-sidebar .building-counters { grid-template-columns: minmax(0, 1fr); }
+      body.has-supervisor-sidebar .building-counters {
+        grid-template-areas:
+          "seller seller"
+          "date date"
+          "total connected"
+          "today bonus";
+        gap: 10px;
+      }
+      .building-seller-filter { grid-area: seller; }
+      .building-date-filter { grid-area: date; }
+      .building-counter-total { grid-area: total; }
+      .building-counter-connected { grid-area: connected; }
+      .building-counter-today { grid-area: today; }
+      .building-counter-bonus { grid-area: bonus; }
       body.has-supervisor-sidebar .building-counter { padding: 16px; }
+      body.has-supervisor-sidebar .building-counters .building-counter { min-width: 0; padding: 12px; overflow-wrap: anywhere; }
+      .building-counters .building-counter > span { min-height: 54px; }
+      .building-counters .building-counter span { font-size: 13px; line-height: 18px; }
+      .building-counters .building-counter strong { margin-top: 8px; }
       body.has-supervisor-sidebar .building-counter strong { font-size: 30px; }
       body.has-supervisor-sidebar .building-date-filter { justify-content: flex-start; }
       body.has-supervisor-sidebar .building-seller-filter,
@@ -531,22 +552,20 @@
             <input id="dashboard-building-date" type="date" disabled>
             <button id="dashboard-building-clear-date" type="button" hidden>Ver total</button>
           </div>
-          <div class="building-counter">
-            <div class="building-counter-header">
-              <span id="dashboard-building-total-label">Cantidad de Edificios relevados</span>
-            </div>
+          <div class="building-counter building-counter-total">
+            <span id="dashboard-building-total-label">Cantidad de Edificios relevados</span>
             <strong id="dashboard-building-total">—</strong>
             <p id="dashboard-building-date-status" hidden></p>
           </div>
-          <div class="building-counter">
+          <div class="building-counter building-counter-today">
             <span>Edificios programados para visitar hoy</span>
             <strong id="dashboard-building-today">—</strong>
           </div>
-          <div class="building-counter">
+          <div class="building-counter building-counter-bonus">
             <span>Cantidad Edificios Puntos Bonificados</span>
             <strong id="dashboard-building-bonus">-</strong>
           </div>
-          <div class="building-counter">
+          <div class="building-counter building-counter-connected">
             <span>Edificios acometidos</span>
             <strong id="dashboard-building-connected">-</strong>
           </div>

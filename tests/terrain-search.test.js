@@ -4,8 +4,8 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
 let rows = [
   ['FECHA', 'VENDEDOR', 'NOMBRE Y APELLIDO', 'CONTACTO', 'DIRECCIÓN'],
-  ['02/12/2026', 'Ana Pérez', 'Sebastián Gómez', '0981000000', 'Calle 1'],
-  ['02/12/2026', 'Luis', 'Sebastian Vera', '0981111111', 'Calle 2'],
+  [new Date('2026-12-03T02:30:00Z'), 'Ana Pérez', 'Sebastián Gómez', '0981000000', 'Calle 1'],
+  ['02/12/2026 15:30:00', 'Luis', 'Sebastian Vera', '0981111111', 'Calle 2'],
   ['', '', '', '', '']
 ];
 let reads = 0;
@@ -19,10 +19,14 @@ let broken = false;
 const sheet = {
   getSheetId: () => 0, getLastRow: () => rows.length, getLastColumn: () => rows[0]?.length || 0,
   getRange(row, column, count = 1, width = 1) {
-    return {getDisplayValues: () => rows.slice(row - 1, row - 1 + count).map(r => r.slice(column - 1, column - 1 + width))};
+    return makeRange(rows, row, column, count, width);
   }
 };
-const api = new Function('SpreadsheetApp', 'console', source + `
+function makeRange(records, row, column, count, width) {
+  const values = () => records.slice(row - 1, row - 1 + count).map(r => r.slice(column - 1, column - 1 + width));
+  return {getValues: values, getDisplayValues: () => values().map(r => r.map(value => value instanceof Date ? '02/12/2026 23:30:00' : value))};
+}
+const api = new Function('SpreadsheetApp', 'Utilities', 'console', source + `
   getAuthSession = token => ({admin: {rol: 'Supervisor'}, external: {rol: 'Externos', nombre: 'Ana Pérez'},
     full: {rol: 'Full', nombre: 'Ana Pérez'}, building: {rol: 'Edificios'}, unnamed: {rol: 'Externos'}}[token] || null);
   submitResponse = (success, message, type, results) => ({success, message, type, results});
@@ -36,11 +40,11 @@ const api = new Function('SpreadsheetApp', 'console', source + `
     const commercial = {
       getSheetId: () => 0, getLastRow: () => commercialRows.length, getLastColumn: () => commercialRows[0].length,
       getRange(row, column, count = 1, width = 1) {
-        return {getDisplayValues: () => commercialRows.slice(row - 1, row - 1 + count).map(r => r.slice(column - 1, column - 1 + width))};
+        return makeRange(commercialRows, row, column, count, width);
       }
     };
-    return {getSheets: () => [id === '1oOvlb4NRRQ0pd3bzyKk3_fAhv_8e571a6zWjTscYvBQ' ? sheet : commercial]};
-  }}, {error() {}}
+    return {getSheets: () => [id === '1oOvlb4NRRQ0pd3bzyKk3_fAhv_8e571a6zWjTscYvBQ' ? sheet : commercial], getSpreadsheetTimeZone: () => 'America/Asuncion'};
+  }}, {formatDate: (date, timeZone) => new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(date)}, {error() {}}
 );
 for (const method of ['doGet', 'doPost']) {
   const search = (token, nombre = '  sebastian  ') => api[method]({parameter: {action: 'buscarRelevamientos', sessionToken: token, nombre}});
@@ -77,6 +81,12 @@ for (const method of ['doGet', 'doPost']) {
   const invalidStart = reads;
   assert.equal(filteredSearch('admin', 'invalid').success, false);
   assert.equal(reads, invalidStart, 'Invalid selector does not access spreadsheets');
+  const byDate = (token, fechaCarga = '2026-12-02') => api[method]({parameter: {action: 'buscarRelevamientos', sessionToken: token, tipo: 'todos', fechaCarga}});
+  assert.equal(byDate('admin').results.length, 4, 'Load dates match native and historical timestamps without a name query');
+  assert.equal(byDate('external').results.length, 2, 'Load-date filtering preserves seller ownership in both sources');
+  assert.equal(byDate('admin', '2026-12-03').results.length, 0, 'Matching uses the spreadsheet day, not UTC');
+  assert.equal(byDate('admin', '2026-02-30').success, false);
+  assert.equal(byDate('building').type, 'auth-forbidden');
 }
 rows = [];
 assert.deepEqual(api.doPost({parameter: {action: 'buscarRelevamientos', sessionToken: 'admin', nombre: 'a'}}).results, []);

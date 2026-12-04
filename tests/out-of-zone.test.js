@@ -21,21 +21,29 @@ const sheet = {
   copyTo() { throw new Error('Current schema must not be archived'); }
 };
 const spreadsheet = { getSheets: () => [sheet] };
+let lockAcquisitions = 0;
+let flushes = 0;
 const api = new Function('SpreadsheetApp', 'LockService', source + `
   readSellers = () => ['Test'];
   getAuthSession = token => token === 'full' ? { rol: 'Full', nombre: 'Vendedor Full' } : null;
   createUniqueId = () => 7;
   submitResponse = (success, message) => ({success, message});
-  return {doPost, getBuildingData, saveEdificioNuevo, ensureSheetSchema, HEADERS,
+  return {doPost, getBuildingData, saveEdificioNuevo, ensureSheetSchema, getBuildingReadSheet_, HEADERS,
     HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
 `)(
-  { openById: () => spreadsheet },
-  { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) }
+  { openById: () => spreadsheet, flush() { flushes += 1; } },
+  { getScriptLock: () => ({ waitLock() { lockAcquisitions += 1; }, hasLock: () => true, releaseLock() {} }) }
 );
 
 currentHeaders = api.HEADERS_WITHOUT_OUT_OF_ZONE.slice();
 const originalHeaders = currentHeaders.slice();
-api.ensureSheetSchema(spreadsheet);
+assert.equal(api.ensureSheetSchema(spreadsheet, true), null, 'Read-only schema check does not migrate');
+assert.deepEqual(currentHeaders, originalHeaders);
+assert.equal(api.getBuildingReadSheet_(spreadsheet), sheet);
+assert.equal(lockAcquisitions, 1, 'A legacy sheet is migrated under the write lock');
+assert.equal(flushes, 1, 'The migration is committed before other readers use it');
+assert.equal(api.getBuildingReadSheet_(spreadsheet), sheet);
+assert.equal(lockAcquisitions, 1, 'A current sheet stays readable without a write lock');
 assert.deepEqual(currentHeaders, api.HEADERS);
 assert.deepEqual(currentHeaders.slice(0, originalHeaders.length), originalHeaders);
 api.ensureSheetSchema(spreadsheet);

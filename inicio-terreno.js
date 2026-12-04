@@ -30,20 +30,22 @@
       }
       const grouped = new Map();
       records.forEach(function (record) {
-        const name = String(record.vendedor || "").trim().replace(/\s+/g, " ") || "Sin vendedor";
+        const name = String(record.vendedor || "").trim().replace(/\s+/g, " ");
         const key = name.toLocaleLowerCase("es");
-        if (!grouped.has(key)) grouped.set(key, { name: name, count: 0 });
+        if (!grouped.has(key)) grouped.set(key, { name: name || "Sin vendedor", hasSeller: Boolean(name), count: 0 });
         grouped.get(key).count += 1;
       });
       const groups = Array.from(grouped.values()).sort(function (a, b) {
         return b.count - a.count || a.name.localeCompare(b.name, "es");
       });
+      const leader = groups.find(function (group) { return group.hasSeller; });
       const maximum = Math.max(1, Math.ceil(groups[0].count / 4)) * 4;
       const segments = [];
       const descriptions = [];
       let start = 0;
       groups.forEach(function (group, index) {
         const color = colors[index % colors.length];
+        const isLeader = group.hasSeller && group.count === leader?.count;
         const share = group.count / records.length;
         const description = group.name + ": " + group.count + " (" + percentage.format(share) + ")";
         descriptions.push(description);
@@ -52,9 +54,9 @@
         const track = document.createElement("div");
         track.className = "home-terrain-column-track";
         const bar = document.createElement("div");
-        bar.className = "home-terrain-column";
+        bar.className = isLeader ? "home-terrain-column home-terrain-column-leader" : "home-terrain-column";
         bar.style.height = (group.count / maximum * 100) + "%";
-        bar.style.backgroundColor = color;
+        bar.style.backgroundColor = isLeader ? "#e7bb4f" : color;
         const count = document.createElement("span");
         count.className = "home-terrain-count";
         count.textContent = group.count;

@@ -6,6 +6,7 @@ function runAuthTests(source, existingDateColumns) {
   const properties = new Map();
   let sequence = 0;
   let writes = 0;
+  let lockUnavailable = false;
   const rows = [
     ["Vendedor", "Supervisor", "Usuario", "Clave", "Rol", "Extra"],
     ["Admin", "", "admin", "admin-test", "Supervisor", "=KEEP()"],
@@ -57,7 +58,7 @@ function runAuthTests(source, existingDateColumns) {
     },
     CacheService: { getScriptCache: () => ({ get: key => cache.get(key) || null, put: (key, value, ttl) => { cache.set(key, value); cacheTtls.set(key, ttl); }, remove: key => cache.delete(key) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties.get(key) || null, setProperty: (key, value) => properties.set(key, value) }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() { if (lockUnavailable) throw new Error("Write lock occupied"); }, hasLock: () => !lockUnavailable, releaseLock() {} }) },
     Utilities: {
       getUuid: () => (++sequence).toString(16).padStart(8, "0") + "-1234-1234-1234-123456789abc",
       base64EncodeWebSafe: value => value,
@@ -263,6 +264,18 @@ function runAuthTests(source, existingDateColumns) {
     assert(post({ action: "eliminarUsuario", usuario, sessionToken: session.token }).success,
       role + " can deactivate users");
   }
+  const sessions = Array.from({ length: 30 }, (_, index) => {
+    const usuario = "CUENTA" + String.fromCharCode(65 + Math.floor(index / 26), 65 + index % 26);
+    assert(post({ action: "crearUsuario", usuario, clave: "session-test", rol: "Supervisor", sessionToken: admin2Token }).success, "Create synthetic concurrent user " + usuario);
+    return login(usuario, "session-test").record.token;
+  });
+  assert(new Set(sessions).size === 30 && sessions.every(token => api.getAuthSession(token)), "Thirty independent sessions remain active together");
+  lockUnavailable = true;
+  const grouped = sessions.map(sessionToken => post({ action: "listarUsuarios", estado: "todos", sessionToken }));
+  assert(grouped.every(response => response.success && response.record.grupos.activos.length >= 30 &&
+    response.record.grupos.inactivos.some(user => user.usuario === "NUEVO")), "Thirty session requests can read both groups without waiting for the write lock");
+  assert(grouped.every(response => response.record.grupos.activos.every(user => !Object.hasOwn(user, "clave"))), "Combined listing does not disclose passwords");
+  assert(!post({ action: "crearUsuario", usuario: "BLOQUEADO", clave: "session-test", rol: "Edificios", sessionToken: admin2Token }).success, "Writes still require the lock");
   return passed;
 }
 

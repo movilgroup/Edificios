@@ -34,8 +34,8 @@ function runBuildingDashboardTests(source) {
   const api = new Function(...Object.keys(services), source + `
     ensureSheetSchema = spreadsheet => spreadsheet.getSheets()[0];
     readSellerSupervisors_ = () => new Map([['vendedor de prueba', 'Supervisor de prueba']]);
-    getAuthSession = token => ({supervisor:{rol:'Supervisor'},edificios:{rol:'Edificios'},terreno:{rol:'Terreno'}}[token] || null);
-    return {doPost, HEADERS, createUniqueId};
+    getAuthSession = token => ({supervisor:{rol:'Supervisor'},gerencia:{rol:'Gerencia'},backoffice:{rol:'Backoffice'},full:{rol:'Full'},edificios:{rol:'Edificios'},terreno:{rol:'Terreno'}}[token] || null);
+    return {doPost, doGet, HEADERS, createUniqueId};
   `)(...Object.values(services));
   headers = api.HEADERS;
   function row(id, name, date, surveyDate = "") {
@@ -44,9 +44,9 @@ function runBuildingDashboardTests(source) {
     return values;
   }
   const localText = today.slice(8) + "/" + today.slice(5, 7) + "/" + today.slice(0, 4);
-  records = [row("a", "Edificio A", new Date(today + "T15:00:00Z"), new Date(today + "T01:00:00Z")), row("b", "Edificio B", localText, localText), row("c", "Edificio C", ""), row("", "Sin ID", "", localText)];
-  function request(parameters) {
-    const response = api.doPost({ parameter: { action: "listarEdificios", sessionToken: "supervisor", ...parameters } });
+  records = [row("a", "Edificio A", new Date(today + "T15:00:00Z"), new Date(today + "T01:00:00Z")), row("b", "Edificio B", localText, localText + " 10:12:15"), row("c", "Edificio C", ""), row("", "Sin ID", "", localText)];
+  function request(parameters, method = "doPost") {
+    const response = api[method]({ parameter: { action: "listarEdificios", sessionToken: "supervisor", ...parameters } });
     return JSON.parse(response.html.match(/postMessage\((.*), '\*'\)/)[1]);
   }
   records[0][headers.indexOf("PUNTO BONIFICADO?")] = "Si";
@@ -76,6 +76,15 @@ function runBuildingDashboardTests(source) {
   assert(request({ sessionToken: "" }).type === "auth-required", "Dashboard requires authentication");
   assert(request({ action: "buscarEdificios", criterio: "nombre", busqueda: "Edificio B" }).results.length === 1, "Existing name search remains filtered");
   assert(!request({ action: "buscarEdificios", criterio: "nombre", busqueda: "" }).success, "Existing search still requires a query");
+  const dateSearch = { action: "buscarEdificios", criterio: "fechaCarga", busqueda: today };
+  for (const sessionToken of ["supervisor", "gerencia", "backoffice", "full", "edificios"]) {
+    const result = request({ ...dateSearch, sessionToken }, "doGet");
+    assert(result.success && result.results.map(building => building.id).join() === "b", "Load-date search filters creation day for " + sessionToken);
+  }
+  assert(request({ ...dateSearch, busqueda: listed.results[0].fechaRelevamiento }).results[0].id === "a", "Native load dates use the spreadsheet time zone");
+  assert(request({ ...dateSearch, criterio: "fechaProximaVisita" }).results.length === 2, "Next visit uses a different date column");
+  assert(!request({ ...dateSearch, busqueda: "2026-02-30" }).success, "The search rejects nonexistent dates");
+  assert(request({ ...dateSearch, sessionToken: "terreno" }).type === "auth-forbidden", "Load-date search preserves building access rules");
   records[1][headers.indexOf("ADMINISTRADOR")] = "Contacto de prueba";
   records[1][headers.indexOf("TELEFONO")] = "000000";
   records[1][headers.indexOf("NOTA DE AUTORIZACIÓN")] = "Si";

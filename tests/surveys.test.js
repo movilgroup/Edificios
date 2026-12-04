@@ -24,7 +24,7 @@ const services = {
     assert.equal(id, "1oOvlb4NRRQ0pd3bzyKk3_fAhv_8e571a6zWjTscYvBQ");
     reads += 1;
     return { getSheets: () => [sheet] };
-  } },
+  }, flush() {} },
   LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() { released += 1; } }) },
   console: { error() {} }
 };

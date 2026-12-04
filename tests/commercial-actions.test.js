@@ -27,7 +27,7 @@ const services = {
     assert.equal(id, "1vfCvK35Iw2qUOrnZGN2a5b56VqjY8goFBdwqCuB6yJU", "Commercial actions use their own spreadsheet");
     opens += 1;
     return { getSheets: () => [{ getSheetId: () => 99 }, sheet] };
-  } },
+  }, flush() {} },
   LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() { released += 1; } }) },
   console: { error() {} }
 };

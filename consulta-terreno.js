@@ -2,7 +2,14 @@
   "use strict";
   const menu = document.getElementById("terrain-search-menu");
   const form = document.getElementById("terrain-search-form");
-  const name = document.getElementById("terrain-search-name");
+  const query = document.getElementById("terrain-search-query");
+  const label = document.getElementById("terrain-search-label");
+  const calendar = document.getElementById("terrain-search-calendar");
+  const picker = document.getElementById("terrain-search-date-picker");
+  const byNameButton = document.getElementById("terrain-search-by-name");
+  const byDateButton = document.getElementById("terrain-search-by-date");
+  let byDate = false;
+  const readDate = bindSearchDate(query, calendar, picker, () => byDate);
   const surveys = document.getElementById("terrain-search-surveys");
   const commercial = document.getElementById("terrain-search-commercial");
   const status = document.getElementById("terrain-search-status");
@@ -40,18 +47,29 @@
     results.replaceChildren();
     status.textContent = "";
   }
-  document.getElementById("terrain-search-by-name").addEventListener("click", function () {
+  function openSearch(useDate) {
+    if (byDate !== useDate) query.value = "";
+    byDate = useDate;
+    label.textContent = byDate ? "Buscar por fecha de carga" : "Buscar por Nombre";
+    query.type = byDate ? "text" : "search";
+    query.inputMode = byDate ? "numeric" : "search";
+    query.placeholder = byDate ? "dd/mm/aaaa" : "Ingresá el nombre";
+    query.setCustomValidity("");
+    calendar.hidden = picker.hidden = !byDate;
+    query.parentElement.classList.toggle("has-calendar", byDate);
     menu.hidden = true;
     form.hidden = false;
-    name.focus();
-  });
+    query.focus();
+  }
+  byNameButton.addEventListener("click", function () { openSearch(false); });
+  byDateButton.addEventListener("click", function () { openSearch(true); });
   document.getElementById("terrain-search-back").addEventListener("click", function () {
     clearSearch();
     form.hidden = true;
     menu.hidden = false;
-    document.getElementById("terrain-search-by-name").focus();
+    (byDate ? byDateButton : byNameButton).focus();
   });
-  name.addEventListener("input", function () { name.setCustomValidity(""); clearSearch(); });
+  query.addEventListener("input", clearSearch);
   [surveys, commercial].forEach(function (checkbox) {
     checkbox.addEventListener("change", clearSearch);
   });
@@ -63,9 +81,10 @@
       surveys.focus();
       return;
     }
-    if (!name.value.trim()) {
-      name.setCustomValidity("Ingresá un nombre para buscar.");
-      name.reportValidity();
+    const value = byDate ? readDate() : query.value.trim();
+    if (!value) {
+      query.setCustomValidity(byDate ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "Ingresá un nombre para buscar.");
+      query.reportValidity();
       return;
     }
     clearSearch();
@@ -79,7 +98,8 @@
     request.target = frame.name;
     const type = surveys.checked && commercial.checked ? "todos"
       : surveys.checked ? "relevamientos" : "accionesComerciales";
-    Object.entries({ action: "buscarRelevamientos", nombre: name.value.trim(), tipo: type }).forEach(function (entry) {
+    const criterion = byDate ? "fechaCarga" : "nombre";
+    Object.entries({ action: "buscarRelevamientos", [criterion]: value, tipo: type }).forEach(function (entry) {
       const input = document.createElement("input");
       input.type = "hidden";
       input.name = entry[0];
@@ -113,7 +133,7 @@
       }
       status.textContent = data.results.length
         ? data.results.length + (data.results.length === 1 ? " registro encontrado." : " registros encontrados.")
-        : "No se encontraron registros con ese nombre para el tipo seleccionado.";
+        : byDate ? "No se encontraron registros para esa fecha de carga." : "No se encontraron registros con ese nombre para el tipo seleccionado.";
       data.results.forEach(function (record) {
         const card = document.createElement("article");
         card.className = "survey-result";
@@ -156,4 +176,8 @@
     catch (_) { finish(); status.textContent = "No se pudo enviar la búsqueda. Intentá nuevamente."; }
   });
   window.addEventListener("pagehide", function () { if (cancel) cancel(); });
+  if (new URLSearchParams(window.location.search).get("criterio") === "fechaCarga") {
+    commercial.checked = false;
+    openSearch(true);
+  }
 })();

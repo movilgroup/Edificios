@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261203-full"></script>
+  <script src="auth.js?v=20261204-apps-script"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -189,14 +189,10 @@
 
     #building-search-menu .actions {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
     }
 
     #building-search-menu .actions > .button {
-      grid-column: 1 / -1;
-    }
-
-    #search-by-next-visit {
       grid-column: 1 / -1;
     }
 
@@ -614,8 +610,7 @@
       .page-header { align-items: flex-start; margin-bottom: 24px; }
       .page-header h1 { color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; text-align: left; }
       .search-description { text-align: left; }
-      #building-search-menu .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      #search-by-next-visit { grid-column: auto; }
+      #building-search-menu .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       body.has-supervisor-sidebar #building-search-menu .actions > .button { display: none; }
     }
 
@@ -637,13 +632,14 @@
     <header class="page-header">
       <img src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" class="logo" alt="Claro">
       <h1>Buscar edificio</h1>
-      <p class="search-description">Buscá tus registros por nombre del edificio o por dirección, o podés buscar por fecha de próxima visita programada.</p>
+      <p class="search-description">Buscá edificios por nombre, dirección, próxima visita o fecha de carga.</p>
     </header>
     <section id="building-search-menu" aria-label="Opciones de búsqueda">
       <div class="actions">
         <button id="search-by-name" type="button">Nombre</button>
         <button id="search-by-address" type="button">Dirección</button>
         <button id="search-by-next-visit" type="button">Próxima Visita</button>
+        <button id="search-by-load-date" type="button">Fecha Carga</button>
         <a class="button" href="index.html">Menu</a>
       </div>
     </section>
@@ -663,7 +659,7 @@
             <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"></path>
           </svg>
         </button>
-        <input id="search-date-picker" type="date" tabindex="-1" aria-label="Calendario de próxima visita" hidden>
+        <input id="search-date-picker" type="date" tabindex="-1" aria-label="Calendario de búsqueda" hidden>
       </div>
       <div class="actions">
         <button id="search-submit" type="submit">Buscar</button>
@@ -761,6 +757,7 @@
   <footer class="site-footer">
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
+  <script src="fecha-busqueda.js"></script>
   <script>
     const GOOGLE_APPS_SCRIPT_URL = edificioAuth.endpoint;
     const buildingSearchMenu = document.getElementById("building-search-menu");
@@ -779,8 +776,11 @@
     const searchModeButtons = [
       document.getElementById("search-by-name"),
       document.getElementById("search-by-address"),
-      document.getElementById("search-by-next-visit")
+      document.getElementById("search-by-next-visit"),
+      document.getElementById("search-by-load-date")
     ];
+    const isDateSearch = () => ["fechaProximaVisita", "fechaCarga"].includes(searchCriterion.value);
+    const readSearchDate = bindSearchDate(searchQuery, searchCalendar, searchDatePicker, isDateSearch);
     const form = document.getElementById("consulta-form");
     const frame = document.querySelector('iframe[name="consulta-response"]');
     const buildingIdInput = document.getElementById("id-edificio");
@@ -825,15 +825,15 @@
       searchCriterion.value = criterion;
       searchLabel.textContent = "Buscar por " + label.toLowerCase();
       searchQuery.value = "";
-      const isVisitSearch = criterion === "fechaProximaVisita";
-      searchQuery.type = isVisitSearch ? "text" : "search";
-      searchQuery.placeholder = isVisitSearch ? "dd/mm/aaaa" : "";
-      searchQuery.inputMode = isVisitSearch ? "numeric" : "search";
+      const byDate = isDateSearch();
+      searchQuery.type = byDate ? "text" : "search";
+      searchQuery.placeholder = byDate ? "dd/mm/aaaa" : "";
+      searchQuery.inputMode = byDate ? "numeric" : "search";
       searchQuery.setCustomValidity("");
-      searchCalendar.hidden = !isVisitSearch;
-      searchDatePicker.hidden = !isVisitSearch;
+      searchCalendar.hidden = !byDate;
+      searchDatePicker.hidden = !byDate;
       searchDatePicker.value = "";
-      searchQuery.parentElement.classList.toggle("has-calendar", isVisitSearch);
+      searchQuery.parentElement.classList.toggle("has-calendar", byDate);
       searchStatus.textContent = "";
       searchResults.replaceChildren();
       searchForm.hidden = false;
@@ -1133,39 +1133,8 @@
       openBuildingSearch("fechaProximaVisita", "fecha próxima visita");
     });
 
-    function getVisitSearchDate() {
-      const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(searchQuery.value.trim());
-      if (!match) return "";
-      const isoDate = match[3] + "-" + match[2] + "-" + match[1];
-      const date = new Date(isoDate + "T00:00:00Z");
-      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate ? isoDate : "";
-    }
-
-    searchQuery.addEventListener("input", function () {
-      if (searchCriterion.value === "fechaProximaVisita") {
-        const cursorDigits = searchQuery.value.slice(0, searchQuery.selectionStart).replace(/\D/g, "").length;
-        const digits = searchQuery.value.replace(/\D/g, "").slice(0, 8);
-        searchQuery.value = digits.slice(0, 2) + (digits.length > 2 ? "/" + digits.slice(2, 4) : "") +
-          (digits.length > 4 ? "/" + digits.slice(4) : "");
-        const cursor = Math.min(searchQuery.value.length, cursorDigits + (cursorDigits > 2 ? 1 : 0) + (cursorDigits > 4 ? 1 : 0));
-        searchQuery.setSelectionRange(cursor, cursor);
-      }
-      searchQuery.setCustomValidity("");
-    });
-    searchCalendar.addEventListener("click", function () {
-      searchDatePicker.value = getVisitSearchDate();
-      if (typeof searchDatePicker.showPicker === "function") {
-        searchDatePicker.showPicker();
-      } else {
-        searchDatePicker.focus();
-        searchDatePicker.click();
-      }
-    });
-    searchDatePicker.addEventListener("change", function () {
-      if (!searchDatePicker.value) return;
-      searchQuery.value = searchDatePicker.value.split("-").reverse().join("/");
-      searchQuery.setCustomValidity("");
-      searchQuery.focus();
+    searchModeButtons[3].addEventListener("click", function () {
+      openBuildingSearch("fechaCarga", "fecha de carga");
     });
 
     searchMenuButton.addEventListener("click", returnToBuildingMenu);
@@ -1181,9 +1150,9 @@
 
     searchForm.addEventListener("submit", function (event) {
       event.preventDefault();
-      const isVisitSearch = searchCriterion.value === "fechaProximaVisita";
-      searchValue.value = isVisitSearch ? getVisitSearchDate() : searchQuery.value;
-      searchQuery.setCustomValidity(isVisitSearch && !searchValue.value
+      const byDate = isDateSearch();
+      searchValue.value = byDate ? readSearchDate() : searchQuery.value;
+      searchQuery.setCustomValidity(byDate && !searchValue.value
         ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "");
       if (!searchForm.reportValidity()) {
         return;
@@ -1334,10 +1303,9 @@
           event.data.type === "consulta-search") {
         window.clearTimeout(searchResponseTimeout);
         setSearchPending(false);
-        searchStatus.textContent = event.data.message === "Ingresá un criterio y un texto para buscar." ||
+        searchStatus.textContent = searchCriterion.value === "fechaProximaVisita" && (event.data.message === "Ingresá un criterio y un texto para buscar." ||
           event.data.message === "Sin visitas programadas para la fecha seleccionada" ||
-          (event.data.success && searchCriterion.value === "fechaProximaVisita" &&
-          Array.isArray(event.data.results) && !event.data.results.length)
+          (event.data.success && Array.isArray(event.data.results) && !event.data.results.length))
           ? "Sin visitas programadas." : event.data.message;
         renderSearchResults(event.data.results);
         return;

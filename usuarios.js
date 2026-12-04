@@ -44,10 +44,14 @@
   const editForm = document.getElementById("edit-user-form");
   const editor = document.getElementById("edit-user-dialog");
   const status = document.getElementById("admin-status");
+  const results = document.getElementById("user-results");
   const list = document.getElementById("user-list");
   const search = document.getElementById("user-search");
   const refresh = document.getElementById("refresh-users");
-  const toggleUsers = document.getElementById("toggle-users");
+  const views = {
+    activos: { button: document.getElementById("active-users"), count: document.getElementById("active-count") },
+    inactivos: { button: document.getElementById("inactive-users"), count: document.getElementById("inactive-count") }
+  };
   const loader = document.getElementById("loader");
   const content = document.querySelector("main");
   const successDialog = document.getElementById("registration-success");
@@ -69,9 +73,9 @@
     roleSelects.forEach(function (select) { select.classList.toggle("role-selected", Boolean(select.value)); });
   }
   roleSelects.forEach(function (select) { select.addEventListener("change", updateRoleColors); });
-  let users = [];
+  let usersByState = { activos: null, inactivos: null };
   let busy = false;
-  let showInactive = false;
+  let selectedState = "";
 
   function setBusy(value, message) {
     busy = value;
@@ -86,7 +90,7 @@
     document.getElementById("create-fields").disabled = value;
     document.getElementById("edit-fields").disabled = value;
     refresh.disabled = value;
-    toggleUsers.disabled = value;
+    Object.values(views).forEach(function (view) { view.button.disabled = value; });
     list.querySelectorAll("button").forEach(function (button) { button.disabled = value; });
   }
 
@@ -174,9 +178,11 @@
   }
 
   function render() {
+    if (!selectedState) return;
+    const showInactive = selectedState === "inactivos";
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
-    const matches = users.filter(function (user) {
+    const matches = usersByState[selectedState].filter(function (user) {
       return [user.usuario, user.vendedor, roleLabel(user.rol)].join(" ").toLowerCase().includes(query);
     });
     matches.forEach(function (user) {
@@ -246,17 +252,39 @@
     });
     const empty = document.getElementById("empty-users");
     empty.hidden = matches.length > 0;
-    empty.textContent = showInactive ? "No hay usuarios inactivos para mostrar." : "No hay usuarios activos para mostrar.";
+    empty.textContent = query ? "No se encontraron usuarios con ese filtro."
+      : "No hay usuarios " + selectedState + " para mostrar.";
   }
 
-  async function loadUsers(nextView) {
-    const inactive = typeof nextView === "boolean" ? nextView : showInactive;
-    const response = await request("listarUsuarios", { estado: inactive ? "inactivos" : "activos" });
-    users = Array.isArray(response.results) ? response.results : [];
-    showInactive = inactive;
-    toggleUsers.textContent = inactive ? "Activos" : "Inactivos";
-    toggleUsers.classList.toggle("show-active", inactive);
-    document.getElementById("users-title").textContent = inactive ? "Usuarios inactivos" : "Usuarios activos";
+  function updateCounts() {
+    Object.entries(views).forEach(function ([state, view]) {
+      view.count.textContent = usersByState[state]?.length ?? "—";
+    });
+  }
+
+  async function loadUsers() {
+    const response = await request("listarUsuarios", { estado: "todos" });
+    let groups = response.record?.grupos;
+    if (!groups) {
+      // El despliegue anterior devuelve los activos para cualquier estado distinto de "inactivos".
+      const inactive = await request("listarUsuarios", { estado: "inactivos" });
+      groups = { activos: response.results, inactivos: inactive.results };
+    }
+    if (!Object.keys(views).every(function (state) { return Array.isArray(groups[state]); })) {
+      throw new Error("No se pudo cargar la lista de usuarios.");
+    }
+    usersByState = groups;
+    updateCounts();
+    render();
+  }
+
+  function selectUsers(state) {
+    if (selectedState !== state) search.value = "";
+    selectedState = state;
+    Object.entries(views).forEach(function ([key, view]) {
+      view.button.setAttribute("aria-pressed", String(key === state));
+    });
+    results.hidden = false;
     render();
   }
 
@@ -300,25 +328,28 @@
     function isDuplicate(user) {
       return String(user.usuario || "").trim().toLowerCase() === values.usuario.toLowerCase();
     }
-    if (users.some(isDuplicate)) {
+    function duplicateExists() {
+      return Object.values(usersByState).some(function (users) { return users?.some(isDuplicate); });
+    }
+    if (duplicateExists()) {
       showStatus("");
       setUsernameError("Ya existe un usuario con ese nombre.");
       usernameInput.focus();
       return;
     }
     run(async function () {
-      const lists = await Promise.all([
-        request("listarUsuarios", { estado: "activos" }),
-        request("listarUsuarios", { estado: "inactivos" })
-      ]);
-      if (lists.some(function (response) {
-        return Array.isArray(response.results) && response.results.some(isDuplicate);
-      })) {
+      await loadUsers();
+      if (duplicateExists()) {
         throw new Error("Ya existe un usuario con ese nombre, activo o inactivo.");
       }
       const response = await request("crearUsuario", values);
       createForm.reset();
       updateRoleColors();
+      if (response.record?.user) {
+        usersByState.activos.push(response.record.user);
+        updateCounts();
+        render();
+      }
       try { await loadUsers(); }
       catch (_) { showStatus(response.message + " No se pudo actualizar la lista. Pulsá Actualizar lista.", true); }
     }, "Creando usuario...", true);
@@ -335,7 +366,7 @@
       const response = await request("actualizarUsuario", values);
       const record = response.record;
       if (record && record.user) {
-        users = users.map(function (user) {
+        usersByState.activos = usersByState.activos.map(function (user) {
           return user.usuario === values.usuario ? record.user : user;
         });
         render();
@@ -364,10 +395,14 @@
         showStatus("Usuario eliminado. Ingresá nuevamente.");
         return { sessionInvalidated: true };
       }
-      users = users.filter(function (user) { return user.usuario !== usuario; });
+      usersByState.activos = usersByState.activos.filter(function (user) { return user.usuario !== usuario; });
       render();
       try { await loadUsers(); }
-      catch (_) { showStatus("Usuario eliminado. No se pudo actualizar la lista. Pulsá Actualizar lista.", true); }
+      catch (_) {
+        usersByState.inactivos = null;
+        updateCounts();
+        showStatus("Usuario eliminado. No se pudo actualizar la lista. Pulsá Actualizar lista.", true);
+      }
     }, "Eliminando usuario...", true);
   });
   editor.addEventListener("close", function () { editForm.elements.clave.value = ""; });
@@ -376,8 +411,15 @@
   refresh.addEventListener("click", function () {
     run(loadUsers, "Cargando usuarios...");
   });
-  toggleUsers.addEventListener("click", function () {
-    run(function () { return loadUsers(!showInactive); }, showInactive ? "Cargando usuarios activos..." : "Cargando usuarios inactivos...");
+  Object.entries(views).forEach(function ([state, view]) {
+    view.button.addEventListener("click", function () {
+      if (busy) return;
+      if (usersByState[state]) selectUsers(state);
+      else run(async function () {
+        await loadUsers();
+        selectUsers(state);
+      }, "Cargando usuarios " + state + "...");
+    });
   });
   updateRoleColors();
   run(loadUsers, "Cargando usuarios...");
