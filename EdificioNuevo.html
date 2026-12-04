@@ -335,7 +335,7 @@
       display: none;
     }
 
-    input[type="date"] {
+    input[type="date"], input[type="time"] {
       color-scheme: dark;
     }
 
@@ -922,7 +922,7 @@
 
         </div>
 
-        <label for="edit-fecha-proxima-visita">Fecha de Próxima visita</label>
+        <label for="edit-fecha-proxima-visita">Fecha de próxima visita</label>
         <div class="visit-date-field">
           <input id="edit-fecha-proxima-visita" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off">
           <button id="edit-visit-calendar" type="button" aria-label="Seleccionar fecha de próxima visita">
@@ -931,8 +931,11 @@
               <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"></path>
             </svg>
           </button>
-          <input id="edit-visit-date-picker" name="fechaProximaVisita" type="date" tabindex="-1" aria-label="Calendario de próxima visita">
+          <input id="edit-visit-date-picker" type="date" tabindex="-1" aria-label="Calendario de próxima visita">
         </div>
+        <label for="edit-hora-proxima-visita">Hora de próxima visita</label>
+        <input id="edit-hora-proxima-visita" type="time">
+        <input id="edit-proxima-visita" name="fechaProximaVisita" type="hidden">
       </fieldset>
 
       <div id="out-of-zone-field">
@@ -1038,6 +1041,9 @@
     });
     const editFechaProximaVisita = document.getElementById("edit-fecha-proxima-visita");
     const editVisitDatePicker = document.getElementById("edit-visit-date-picker");
+    const editHoraProximaVisita = document.getElementById("edit-hora-proxima-visita");
+    const editProximaVisita = document.getElementById("edit-proxima-visita");
+    let originalVisitDate = "";
 
     function syncNextVisitDate() {
       const text = editFechaProximaVisita.value.trim();
@@ -1046,8 +1052,13 @@
       const date = new Date(isoDate + "T00:00:00Z");
       const valid = Boolean(match) && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate;
       editVisitDatePicker.value = valid ? isoDate : "";
-      editFechaProximaVisita.setCustomValidity(text && !valid ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "");
+      const time = editHoraProximaVisita.value;
+      editFechaProximaVisita.setCustomValidity((text || time) && !valid ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "");
+      editHoraProximaVisita.required = valid && isoDate !== originalVisitDate;
+      editProximaVisita.value = valid ? isoDate + (time ? "T" + time : "") : "";
     }
+
+    editHoraProximaVisita.addEventListener("input", syncNextVisitDate);
 
     editFechaProximaVisita.addEventListener("input", function () {
       const cursorDigits = editFechaProximaVisita.value.slice(0, editFechaProximaVisita.selectionStart).replace(/\D/g, "").length;
@@ -1329,9 +1340,10 @@
         input.checked = selectedManagement.includes(input.value);
       });
       syncManagement();
-      const nextVisitDate = building.fechaProximaVisita || "";
-      editFechaProximaVisita.value = /^\d{4}-\d{2}-\d{2}$/.test(nextVisitDate)
-        ? nextVisitDate.split("-").reverse().join("/") : nextVisitDate;
+      const [nextVisitDate, nextVisitTime = ""] = (building.fechaProximaVisita || "").split("T");
+      originalVisitDate = nextVisitTime ? "" : nextVisitDate;
+      editFechaProximaVisita.value = nextVisitDate.split("-").reverse().join("/");
+      editHoraProximaVisita.value = nextVisitTime;
       syncNextVisitDate();
       updateEditTrackingFields();
     }
@@ -1435,7 +1447,7 @@
             ["ACRÓNIMO", "acronimo"],
             ["ACRÓNIMO DE LA CAJA", "acronimoTexto"],
             ["PUERTOS LIBRES", "puertosLibres"],
-            ["FECHA DE PRÓXIMA VISITA", "fechaProximaVisita"],
+            ["FECHA Y HORA DE PRÓXIMA VISITA", "fechaProximaVisita"],
             ["OBSERVACIONES", "observacionesEdicion"]
           ]
         : [
@@ -1458,7 +1470,8 @@
 
       fields.forEach(function (field) {
         addSummaryRow(field[0], field[1] === "fechaProximaVisita"
-          ? editFechaProximaVisita.value : form.elements[field[1]].value);
+          ? [editFechaProximaVisita.value, editHoraProximaVisita.value].filter(Boolean).join(" ")
+          : form.elements[field[1]].value);
       });
       dialog.showModal();
     }
@@ -1653,6 +1666,8 @@
 
     form.addEventListener("reset", function () {
       editFechaProximaVisita.setCustomValidity("");
+      editHoraProximaVisita.required = false;
+      originalVisitDate = "";
       clearDraft();
       const preserveStatus = preserveStatusAfterReset;
       preserveStatusAfterReset = false;

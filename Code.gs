@@ -301,6 +301,7 @@ function saveCommercialAction(parameters) {
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
+    sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
     sheet.getRange(row, 1, 1, headers.length).setValues([[
       new Date(), safeSheetText(seller), supervisor, safeSheetText(customer), home,
       safeSheetText(address), contact ? userSheetText_(contact) : "", company,
@@ -382,6 +383,7 @@ function saveTerrainSurvey(parameters) {
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
+    sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
     sheet.getRange(row, 1, 1, headers.length).setValues([[
       new Date(), safeSheetText(seller), safeSheetText(customer), company, service,
       payment, contact ? userSheetText_(contact) : "", safeSheetText(address), Number(interest), safeSheetText(text("observacionesReclamos")),
@@ -923,13 +925,30 @@ function normalizeSearchDate(value, timeZone) {
   }
   const text = String(value || "").trim();
   const localDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/.exec(text);
+  const isoDateTime = /^(\d{4}-\d{2}-\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/.exec(text);
   const isoDate = localDate
     ? localDate[3] + "-" + localDate[2].padStart(2, "0") + "-" + localDate[1].padStart(2, "0")
-    : text;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return "";
+    : isoDateTime ? isoDateTime[1] : "";
+  if (!isoDate) return "";
   const date = new Date(isoDate + "T00:00:00Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate
     ? isoDate : "";
+}
+
+function normalizeNextVisit_(value, timeZone) {
+  const date = normalizeSearchDate(value, timeZone);
+  if (!date) return "";
+  const time = value instanceof Date
+    ? Utilities.formatDate(value, timeZone, "HH:mm")
+    : ((/[T ]((?:[01]?\d|2[0-3]):[0-5]\d)(?::[0-5]\d)?$/.exec(String(value).trim()) || [])[1] || "");
+  // Older date-only cells can be stored by Sheets as a Date at midnight.
+  if (!time || (value instanceof Date && time === "00:00")) return date;
+  return date + "T" + time.padStart(5, "0");
+}
+
+function formatNextVisit_(value) {
+  const [date, time] = normalizeNextVisit_(value).split("T");
+  return date ? date.split("-").reverse().join("/") + (time ? " " + time : "") : value;
 }
 
 function getBuildingReadSheet_(spreadsheet) {
@@ -1007,7 +1026,7 @@ function searchBuildings(parameters) {
           pisos: row[floorsColumn].trim(),
           deptos: row[lotsColumn].trim(),
           lotes: row[lotsColumn].trim(),
-          fechaProximaVisita: row[HEADERS.indexOf("FECHA PROXIMA VISITA")].trim()
+          fechaProximaVisita: formatNextVisit_(row[visitColumn].trim())
         };
         if (isListing) {
           result.visitaHoy = normalizeSearchDate(visitDates[rowIndex][0], timeZone) === today;
@@ -1086,9 +1105,7 @@ function getBuildingForEdit(parameters) {
       puertosLibres: getValue("PUERTOS LIBRES"),
       acronimo: getValue("ACRONIMO") || "Sin Verificar",
       acronimoTexto: getValue("TEXTO ACRONIMO"),
-      fechaProximaVisita: nextVisitDate instanceof Date
-        ? Utilities.formatDate(nextVisitDate, spreadsheet.getSpreadsheetTimeZone(), "yyyy-MM-dd")
-        : getValue("FECHA PROXIMA VISITA")
+      fechaProximaVisita: normalizeNextVisit_(nextVisitDate, spreadsheet.getSpreadsheetTimeZone())
     };
 
     return submitResponse(true, "Edificio cargado.", "edificio-edit-load", [], record);
@@ -1310,12 +1327,8 @@ function validateTrackingData(tracking) {
   if (tracking.acronimoTexto.length > 15) {
     return "El acrónimo de la caja debe tener como máximo 15 caracteres.";
   }
-  if (tracking.fechaProximaVisita) {
-    const date = new Date(tracking.fechaProximaVisita + "T00:00:00Z");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tracking.fechaProximaVisita) ||
-        !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== tracking.fechaProximaVisita) {
-      return "Revisá la fecha de próxima visita.";
-    }
+  if (tracking.fechaProximaVisita && normalizeNextVisit_(tracking.fechaProximaVisita) !== tracking.fechaProximaVisita) {
+    return "Revisá la fecha y hora de próxima visita.";
   }
   if (!["Si", "No"].includes(tracking.cableado) ||
       !["Si", "No"].includes(tracking.puntoBonificado) ||
@@ -1383,6 +1396,7 @@ function saveEdificioNuevo(parameters) {
       building.ventaFueraZona,
       safeSheetText(building.calleTransversal)
     ]);
+    sheet.getRange(sheet.getLastRow(), HEADERS.indexOf("FECHA") + 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
 
     SpreadsheetApp.flush();
     return submitResponse(true, "Registro guardado. ID asignado: " + id);
@@ -1424,7 +1438,13 @@ function updateEdificio(parameters) {
     const currentObservations = sheet.getRange(rowNumber, observationsColumn).getDisplayValue().trim();
     const managementColumn = HEADERS.indexOf(MANAGEMENT_HEADER) + 1;
     const currentManagement = sheet.getRange(rowNumber, managementColumn).getDisplayValue().trim();
-    const currentTrackingValues = sheet.getRange(rowNumber, trackingColumn, 1, 7)
+    const nextVisitRange = sheet.getRange(rowNumber, HEADERS.indexOf("FECHA PROXIMA VISITA") + 1);
+    const currentNextVisit = normalizeNextVisit_(nextVisitRange.getValue(), spreadsheet.getSpreadsheetTimeZone());
+    const nextVisitChanged = tracking.fechaProximaVisita !== currentNextVisit;
+    if (nextVisitChanged && tracking.fechaProximaVisita && !tracking.fechaProximaVisita.includes("T")) {
+      return submitResponse(false, "Ingresá la hora de próxima visita.");
+    }
+    const currentTrackingValues = sheet.getRange(rowNumber, trackingColumn, 1, 6)
       .getDisplayValues()[0]
       .map(function (value) { return value.trim(); });
     const updatedTrackingValues = [
@@ -1433,25 +1453,23 @@ function updateEdificio(parameters) {
       tracking.pisoCaja,
       tracking.puertosLibres,
       tracking.acronimo,
-      tracking.acronimoTexto,
-      tracking.fechaProximaVisita
+      tracking.acronimoTexto
     ];
-    const hasChanges = currentObservations !== observaciones || currentManagement !== tracking.gestionRealizada ||
+    const hasChanges = nextVisitChanged || currentObservations !== observaciones || currentManagement !== tracking.gestionRealizada ||
       currentTrackingValues.some(function (value, index) {
         return value !== String(updatedTrackingValues[index] === null ? "" : updatedTrackingValues[index]).trim();
       });
 
     sheet.getRange(rowNumber, observationsColumn).setValue(safeSheetText(observaciones));
     sheet.getRange(rowNumber, managementColumn).setValue(safeSheetText(tracking.gestionRealizada));
-    sheet.getRange(rowNumber, HEADERS.indexOf("FECHA PROXIMA VISITA") + 1).setNumberFormat("@");
-    sheet.getRange(rowNumber, trackingColumn, 1, 7).setValues([[
+    if (nextVisitChanged) nextVisitRange.setNumberFormat("@").setValue(tracking.fechaProximaVisita);
+    sheet.getRange(rowNumber, trackingColumn, 1, 6).setValues([[
       tracking.cableado,
       tracking.puntoBonificado,
       safeSheetText(tracking.pisoCaja),
       tracking.puertosLibres,
       tracking.acronimo,
-      safeSheetText(tracking.acronimoTexto),
-      tracking.fechaProximaVisita
+      safeSheetText(tracking.acronimoTexto)
     ]]);
     if (hasChanges) {
       incrementBuildingVisit(sheet, rowNumber);

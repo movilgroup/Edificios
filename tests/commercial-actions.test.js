@@ -10,6 +10,7 @@ const sheet = {
     return {
       setNumberFormat(format) {
         if (column === 7) { assert.equal(format, "@"); phoneFormats += 1; }
+        else if (column === 1) { assert.equal(format, "dd/MM/yyyy HH:mm:ss"); }
         else { assert.equal(column, 9); assert.equal(format, "#,##0"); }
       },
       getDisplayValues: () => [rows[row - 1].slice(column - 1, column - 1 + width)],

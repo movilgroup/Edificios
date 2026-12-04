@@ -14,6 +14,7 @@ const sheet = {
   getRange(row, column) {
     return {
       getDisplayValues: () => [currentHeaders.slice()],
+      setNumberFormat(format) { assert.equal(column, 1); assert.equal(format, 'dd/MM/yyyy HH:mm:ss'); },
       setValue(value) { assert.equal(row, 1); currentHeaders[column - 1] = value; }
     };
   },

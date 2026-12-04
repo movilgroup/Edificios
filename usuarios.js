@@ -148,23 +148,9 @@
     });
   }
 
-  function formatUserDate(value) {
-    const text = String(value || "");
-    if (!text) return "No registrada";
-    const localDate = /^(\d{2}\/\d{2}\/\d{4})(?:\s|$)/.exec(text);
-    if (localDate) return localDate[1];
-    if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
-      const date = new Date(text);
-      return Number.isFinite(date.getTime())
-        ? new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date)
-        : "No registrada";
-    }
-    return text;
-  }
-
-  function formatLastLogin(value) {
+  function formatTimestamp(value, fallback) {
     const text = String(value || "").trim();
-    if (!text) return "Sin registro";
+    if (!text) return fallback;
     if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
       const date = new Date(text);
       return Number.isFinite(date.getTime())
@@ -172,7 +158,7 @@
           timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric",
           hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
         }).format(date)
-        : "Sin registro";
+        : fallback;
     }
     return text;
   }
@@ -193,18 +179,18 @@
       name.textContent = user.usuario;
       const created = document.createElement("p");
       created.className = "user-created";
-      created.textContent = "Fecha de alta: " + formatUserDate(user.fechaAlta);
+      created.textContent = "Fecha de alta: " + formatTimestamp(user.fechaAlta, "No registrada");
       const role = document.createElement("p");
       role.textContent = "Rol: " + (roleLabel(user.rol) || "Sin asignar");
       description.append(name, created, role);
       const lastLogin = document.createElement("p");
       lastLogin.className = "user-last-login";
-      lastLogin.textContent = "Último inicio de sesión: " + formatLastLogin(user.ultimoInicioSesion);
+      lastLogin.textContent = "Último inicio de sesión: " + formatTimestamp(user.ultimoInicioSesion, "Sin registro");
       description.appendChild(lastLogin);
       if (showInactive) {
         const removed = document.createElement("p");
         removed.className = "user-removed";
-        removed.textContent = "Fecha de baja: " + formatUserDate(user.fechaBaja);
+        removed.textContent = "Fecha de baja: " + formatTimestamp(user.fechaBaja, "No registrada");
         description.appendChild(removed);
       }
       if (user.vendedor && user.vendedor !== user.usuario) {

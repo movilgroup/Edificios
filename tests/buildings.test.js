@@ -83,6 +83,11 @@ function runBuildingDashboardTests(source) {
   }
   assert(request({ ...dateSearch, busqueda: listed.results[0].fechaRelevamiento }).results[0].id === "a", "Native load dates use the spreadsheet time zone");
   assert(request({ ...dateSearch, criterio: "fechaProximaVisita" }).results.length === 2, "Next visit uses a different date column");
+  records[2][headers.indexOf("FECHA PROXIMA VISITA")] = today + "T00:00";
+  const scheduled = request({ ...dateSearch, criterio: "fechaProximaVisita" });
+  assert(scheduled.results.length === 3 && scheduled.results[2].fechaProximaVisita === localText + " 00:00",
+    "A new visit retains its time and is found by day alongside legacy dates");
+  assert(request({}).record.visitasHoy === 3, "The dashboard counts visits with a saved time");
   assert(!request({ ...dateSearch, busqueda: "2026-02-30" }).success, "The search rejects nonexistent dates");
   assert(request({ ...dateSearch, sessionToken: "terreno" }).type === "auth-forbidden", "Load-date search preserves building access rules");
   records[1][headers.indexOf("ADMINISTRADOR")] = "Contacto de prueba";
