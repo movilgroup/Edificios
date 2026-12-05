@@ -214,7 +214,11 @@
       .dashboard-calendar:disabled { opacity: .6; cursor: default; }
       :is(#home-date-filter, .dashboard-filters) .dashboard-native-date { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
       .terrain-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-      #terrain-counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      #terrain-counters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .terrain-counter-group { min-width: 0; padding: 12px; border: 1px solid #444; border-radius: 14px; background: #151515; text-align: left; }
+      .terrain-counter-group h3 { margin: 0 0 12px; color: #f5f5f5; font-size: calc(17px - var(--desktop-font-reduction, 0px)); }
+      .terrain-counter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .terrain-counter-grid .building-counter { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; overflow-wrap: anywhere; }
       #terrain-source-status { margin: 0; text-align: left; }
       .terrain-chart { min-width: 0; border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 22px; margin: 0; }
       #terrain-chart-title { margin: 0; font-size: calc(20px - var(--desktop-font-reduction, 0px)); text-transform: uppercase; }
@@ -247,7 +251,7 @@
     }
 
     @media (min-width: 1024px) {
-      #terrain-counters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      #terrain-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .dashboard-filters { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr); align-items: end; gap: 12px; }
       .dashboard-date-controls { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; }
       .dashboard-date-controls label { grid-column: 1 / -1; }
@@ -661,10 +665,20 @@
         </div>
         <p id="terrain-source-status" class="home-terrain-status" role="status" hidden></p>
         <div id="terrain-counters" aria-live="polite">
-          <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-total">—</strong></div>
-          <div class="building-counter"><span>Total vendedores activos</span><strong id="terrain-active-sellers">—</strong></div>
-          <div class="building-counter"><span>Total de relevamientos en Desembarco</span><strong id="terrain-commercial-total">—</strong></div>
-          <div class="building-counter"><span>Vendedores activos en Desembarco</span><strong id="terrain-commercial-active-sellers">—</strong></div>
+          <section class="terrain-counter-group" aria-labelledby="terrain-survey-totals-title">
+            <h3 id="terrain-survey-totals-title">Relevamientos</h3>
+            <div class="terrain-counter-grid">
+              <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-total">—</strong></div>
+              <div class="building-counter"><span>Vendedores activos</span><strong id="terrain-active-sellers">—</strong></div>
+            </div>
+          </section>
+          <section class="terrain-counter-group" aria-labelledby="terrain-commercial-totals-title">
+            <h3 id="terrain-commercial-totals-title">Desembarco</h3>
+            <div class="terrain-counter-grid">
+              <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-commercial-total">—</strong></div>
+              <div class="building-counter"><span>Vendedores activos</span><strong id="terrain-commercial-active-sellers">—</strong></div>
+            </div>
+          </section>
         </div>
         <div class="terrain-chart">
           <p id="terrain-chart-empty">No hay datos disponibles para mostrar el gráfico.</p>
