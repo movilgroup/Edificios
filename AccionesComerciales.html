@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261204-apps-script"></script>
+  <script src="auth.js?v=20261205-apps-script-telefono"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Acciones Comerciales</title>
@@ -53,12 +53,12 @@
       <div class="survey-field">
         <label for="survey-coordinates">Coordenadas <span class="survey-required" aria-hidden="true">*</span></label>
         <div class="survey-coordinates-row">
-          <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
+          <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
           <button id="survey-open-map" type="button" aria-label="Abrir Google Maps" title="Abrir Google Maps">
             <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
           </button>
         </div>
-        <small id="survey-coordinates-hint">Pegá coordenadas de Google Maps o un Plus Code. Los códigos cortos deben incluir la localidad.</small>
+        <small id="survey-coordinates-hint">Pegá coordenadas de Google Maps o un Plus Code.</small>
         <input id="survey-latitude" name="latitud" type="hidden">
         <input id="survey-longitude" name="longitud" type="hidden">
       </div>
@@ -86,7 +86,7 @@
       </div>
       <div class="survey-field">
         <label for="commercial-contact">Contacto</label>
-        <input id="commercial-contact" name="contacto" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981123456 o +595981123456.">
+        <input id="commercial-contact" name="contacto" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XX-XXXXXX" pattern="(?=(?:[^0-9]*[0-9]){6})\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981-123456 o +595981123456.">
       </div>
       <div class="survey-field">
         <label for="commercial-company">Empresa actual <span class="survey-required" aria-hidden="true">*</span></label>
@@ -134,6 +134,6 @@
   </footer>
   </main>
   <script src="terreno-formularios-loader.js"></script>
-  <script src="relevamientos.js?v=20261203-mapa"></script>
+  <script src="relevamientos.js?v=contacto-requerido"></script>
 </body>
 </html>

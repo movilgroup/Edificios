@@ -5,6 +5,11 @@ const COMMERCIAL_SPREADSHEET_ID = "1vfCvK35Iw2qUOrnZGN2a5b56VqjY8goFBdwqCuB6yJU"
 const SHEET_NAME = "Ficha";
 const SELLERS_SPREADSHEET_ID = "1gmvf8m1c68RnAleHpylar_9MELeLHVAX_VlU40nNAms";
 const SELLERS_SHEET_ID = 0;
+const EXTERNAL_SUPERVISORS = new Map([
+  ["Rojas", "Rojas Gayoso Jorge"],
+  ["Carlos", "Caceres Riveros Carlos Ruben"],
+  ["Yadira", "Brito Pozo Yadira"]
+]);
 const FOLLOW_UP_FIELDS = [
   { header: "NOTA DE AUTORIZACIÓN", parameter: "notaAutorizacion" },
   { header: "RELEVAMIENTO TÉCNICA", parameter: "relevamientoTecnica" },
@@ -51,7 +56,7 @@ const COMPETITION_PROMOTIONS = [
   "Sin especificar"
 ];
 const PROJECT_HEADERS = ["TIPO DE PROYECTO", "PROMOCION DE LA COMPETENCIA"];
-const HEADERS = [
+const HEADERS_WITHOUT_SUPERVISOR = [
   "FECHA",
   "VENDEDOR",
   "NOMBRE EDIFICIO",
@@ -86,7 +91,8 @@ const HEADERS = [
   "VENTA FUERA DE ZONA",
   "CALLE TRANSVERSAL"
 ];
-const HEADERS_WITHOUT_CROSS_STREET = HEADERS.filter(function (header) {
+const HEADERS = [...HEADERS_WITHOUT_SUPERVISOR, "SUPERVISOR"];
+const HEADERS_WITHOUT_CROSS_STREET = HEADERS_WITHOUT_SUPERVISOR.filter(function (header) {
   return header !== "CALLE TRANSVERSAL";
 });
 const HEADERS_WITHOUT_OUT_OF_ZONE = HEADERS_WITHOUT_CROSS_STREET.filter(function (header) {
@@ -247,6 +253,10 @@ function externalLocation_(parameters) {
   };
 }
 
+function isContactPhone_(value) {
+  return /^\+?[0-9][0-9() .-]{5,24}$/.test(value) && value.replace(/\D/g, "").length >= 6;
+}
+
 function saveCommercialAction(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
   if (!actor || !hasExternalRole_(actor.rol)) {
@@ -256,7 +266,7 @@ function saveCommercialAction(parameters) {
   let seller;
   try { seller = externalSellerForRecord_(actor, parameters); }
   catch (error) { return submitResponse(false, "No se pudo validar el vendedor. Seleccioná un vendedor de Externos disponible.", "commercial-submit"); }
-  const supervisor = text("supervisor");
+  const supervisor = EXTERNAL_SUPERVISORS.get(text("supervisor"));
   const customer = text("nombreApellido");
   const home = text("tipoVivienda");
   const address = text("domicilio");
@@ -272,12 +282,12 @@ function saveCommercialAction(parameters) {
   if (!seller || !customer ||
       !["Asunción", "Fernando de la Mora", "Capiatá"].includes(city) ||
       !location.valid ||
-      !["Rojas", "Carlos", "Yadira"].includes(supervisor) ||
+      !supervisor ||
       !["Casa", "Edificio"].includes(home) ||
       (remembersPlan && !["Si", "No"].includes(remembersPlan)) || (remembersPlan === "Si" && !planText) ||
       (planText && (!/^[0-9]+$/.test(planText) || !Number.isSafeInteger(plan) || plan < 0)) ||
       !["TIGO", "PERSONAL", "CLARO", "NEO", "COPACO", "Otros"].includes(company) ||
-      (contact && (!/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) || contact.replace(/\D/g, "").length < 6))) {
+      (contact && !isContactPhone_(contact))) {
     return submitResponse(false, "Completá los campos requeridos con datos válidos.", "commercial-submit");
   }
   const headers = ["FECHA", "VENDEDOR", "SUPERVISOR", "NOMBRE Y APELLIDO", "TIPO DE VIVIENDA",
@@ -304,7 +314,7 @@ function saveCommercialAction(parameters) {
     sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
     sheet.getRange(row, 1, 1, headers.length).setValues([[
       new Date(), safeSheetText(seller), supervisor, safeSheetText(customer), home,
-      safeSheetText(address), contact ? userSheetText_(contact) : "", company,
+      safeSheetText(address), userSheetText_(contact), company,
       plan, safeSheetText(text("observaciones")), city, latitude, longitude,
       safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates)
     ]]);
@@ -328,10 +338,11 @@ function saveTerrainSurvey(parameters) {
   let seller;
   try { seller = externalSellerForRecord_(actor, parameters); }
   catch (error) { return submitResponse(false, "No se pudo validar el vendedor. Seleccioná un vendedor de Externos disponible.", "survey-submit"); }
+  const supervisor = EXTERNAL_SUPERVISORS.get(text("supervisor"));
   const customer = text("nombreApellido");
   const company = text("empresaActual");
   const services = text("tipoServicio").split(/\r?\n/).map(function (value) { return value.trim(); }).filter(Boolean);
-  const service = services.length === 2 ? "intenet,linea movil" : services.join("\n");
+  const service = services.length === 2 ? "Internet/Tv, Linea Movil" : services[0];
   const paymentText = text("pagoMensual");
   const paymentStatus = text("estadoPago") || "Sabe plan";
   const payment = paymentStatus === "Sabe plan" ? Number(paymentText) : paymentStatus;
@@ -346,7 +357,7 @@ function saveTerrainSurvey(parameters) {
   const location = externalLocation_(parameters);
   const latitude = location.latitude;
   const longitude = location.longitude;
-  if (!seller || !customer ||
+  if (!seller || !supervisor || !customer ||
       !["Asunción", "Fernando de la Mora", "Capiatá"].includes(city) ||
       !location.valid ||
       !["TIGO", "PERSONAL", "CLARO", "NEO", "COPACO", "Otros"].includes(company) ||
@@ -354,7 +365,7 @@ function saveTerrainSurvey(parameters) {
       services.some(function (value) { return !["Internet/TV", "Linea Movil"].includes(value); }) ||
       !["Sin informar", "Sabe plan", "Desconoce"].includes(paymentStatus) ||
       (paymentStatus === "Sabe plan" && (!paymentText || !Number.isSafeInteger(payment) || payment < 0)) ||
-      (contact && (!/^\+?[0-9][0-9() .-]{5,24}$/.test(contact) || contact.replace(/\D/g, "").length < 6)) ||
+      !isContactPhone_(contact) ||
       !/^[1-5]$/.test(interest) ||
       !["Si", "No", "Sin datos obtenidos"].includes(hasDebt) ||
       (hasDebt === "Si" && (!/^[0-9]{6,8}$/.test(debtCI) || !/^[0-9]+$/.test(debtAmountText) ||
@@ -364,31 +375,34 @@ function saveTerrainSurvey(parameters) {
   const headers = ["FECHA", "VENDEDOR", "NOMBRE Y APELLIDO", "EMPRESA ACTUAL", "TIPO DE SERVICIO",
     "PAGO MENSUAL", "CONTACTO", "DIRECCION", "INTERES DEL CLIENTE", "OBSERVACIONES / RECLAMOS",
     "POSEE DEUDA EN CLARO", "CI DEUDA", "MONTO DEUDA", "CIUDAD", "LATITUD", "LONGITUD",
-    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"];
+    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS", "SUPERVISOR"];
   const lock = LockService.getScriptLock();
   try {
     const spreadsheet = SpreadsheetApp.openById(TERRAIN_SPREADSHEET_ID);
     const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
     if (!sheet) throw new Error("No se encontró la pestaña de Relevamientos gid=0.");
     lock.waitLock(30000);
-    if (sheet.getLastRow() === 0) {
+    const maxColumns = sheet.getMaxColumns();
+    const currentHeaders = sheet.getLastRow()
+      ? sheet.getRange(1, 1, 1, Math.min(maxColumns, headers.length)).getDisplayValues()[0] : [];
+    if (currentHeaders.length && (!sameHeaders(currentHeaders.slice(0, 10), headers.slice(0, 10)) ||
+        currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; }))) {
+      throw new Error("Los encabezados de Relevamientos no coinciden.");
+    }
+    if (maxColumns < headers.length) sheet.insertColumnsAfter(maxColumns, headers.length - maxColumns);
+    if (!currentHeaders.length) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-    } else {
-      const currentHeaders = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-      if (!sameHeaders(currentHeaders.slice(0, 10), headers.slice(0, 10)) ||
-          currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; })) {
-        throw new Error("Los encabezados de Relevamientos no coinciden.");
-      }
-      if (!sameHeaders(currentHeaders, headers)) sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
+    } else if (!sameHeaders(currentHeaders, headers)) {
+      sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
     }
     const row = sheet.getLastRow() + 1;
     sheet.getRange(row, 7).setNumberFormat("@");
     sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
     sheet.getRange(row, 1, 1, headers.length).setValues([[
       new Date(), safeSheetText(seller), safeSheetText(customer), company, service,
-      payment, contact ? userSheetText_(contact) : "", safeSheetText(address), Number(interest), safeSheetText(text("observacionesReclamos")),
+      payment, userSheetText_(contact), safeSheetText(address), Number(interest), safeSheetText(text("observacionesReclamos")),
       hasDebt, debtCI ? userSheetText_(debtCI) : "", debtAmount, city, latitude, longitude,
-      safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates)
+      safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates), supervisor
     ]]);
     sheet.getRange(row, 6).setNumberFormat("#,##0");
     sheet.getRange(row, 13).setNumberFormat("#,##0");
@@ -450,7 +464,7 @@ function searchTerrainSurveys(parameters) {
         ["ciudad", "ciudad"], ["latitud", "latitud"], ["longitud", "longitud"],
         ["altura", "altura"], ["calleTransversal", "calle transversal"], ["coordenadas", "coordenadas"]
       ] : [
-        ["fecha", "fecha"], ["vendedor", "vendedor"], ["nombreApellido", "nombre y apellido"],
+        ["fecha", "fecha"], ["vendedor", "vendedor"], ["supervisor", "supervisor"], ["nombreApellido", "nombre y apellido"],
         ["empresaActual", "empresa actual"], ["tipoServicio", "tipo de servicio"],
         ["pagoMensual", "pago mensual"], ["contacto", "contacto"], ["direccion", "direccion"],
         ["interesCliente", "interes del cliente"], ["observacionesReclamos", "observaciones / reclamos"],
@@ -461,8 +475,8 @@ function searchTerrainSurveys(parameters) {
       const columns = fields.map(function (field) { return [field[0], headers.indexOf(field[1])]; });
       if (sheet.getLastRow() > 1) {
         const rowCount = sheet.getLastRow() - 1;
-        const dates = byLoadDate ? sheet.getRange(2, dateColumn + 1, rowCount, 1).getValues() : [];
-        const timeZone = byLoadDate ? spreadsheet.getSpreadsheetTimeZone() : "";
+        const dates = dateColumn < 0 ? [] : sheet.getRange(2, dateColumn + 1, rowCount, 1).getValues();
+        const timeZone = spreadsheet.getSpreadsheetTimeZone();
         sheet.getRange(2, 1, rowCount, headers.length).getDisplayValues().forEach(function (row, rowIndex) {
           if (!supervisor && (!actorName || normalize(row[sellerColumn]) !== actorName)) return;
           const name = normalize(row[nameColumn]);
@@ -471,6 +485,7 @@ function searchTerrainSurveys(parameters) {
           columns.forEach(function (field) {
             record[field[0]] = field[1] < 0 ? "" : row[field[1]];
           });
+          if (dateColumn >= 0) record.fecha = formatRecordDate_(dates[rowIndex][0], timeZone);
           results.push(record);
         });
       }
@@ -498,6 +513,7 @@ function listTerrainSurveys(parameters) {
         .map(function (value) { return value.trim().toUpperCase(); });
       const dateColumn = headers.indexOf("FECHA");
       const sellerColumn = headers.indexOf("VENDEDOR");
+      const supervisorColumn = headers.indexOf("SUPERVISOR");
       if (dateColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas FECHA y VENDEDOR.");
       if (sheet.getLastRow() > 1) {
         const supervisors = readSellerSupervisors_();
@@ -505,10 +521,13 @@ function listTerrainSurveys(parameters) {
         sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues().forEach(function (row) {
           if (row.every(function (value) { return value === ""; })) return;
           const seller = String(row[sellerColumn] || "").trim().replace(/\s+/g, " ");
+          const timestamp = row[dateColumn];
+          const date = normalizeSearchDate(timestamp, timeZone);
           results.push({
-            fecha: normalizeSearchDate(row[dateColumn], timeZone),
+            fecha: date,
+            hora: date ? normalizeSheetTime_(timestamp, timeZone) : "",
             vendedor: seller,
-            supervisor: supervisors.get(seller.toLocaleLowerCase("es")) || ""
+            supervisor: String(row[supervisorColumn] || "").trim() || supervisors.get(seller.toLocaleLowerCase("es")) || ""
           });
         });
       }
@@ -876,7 +895,11 @@ function getSellers(parameters) {
     const requestedRole = String(parameters && parameters.rolVendedor || "").trim();
     const role = normalizeUserRole_(requestedRole);
     if (requestedRole && !role) throw new Error("El rol solicitado no es válido.");
-    return submitResponse(true, "Vendedores cargados.", "edificio-sellers", readSellers(role), { rolVendedor: role });
+    const options = { rolVendedor: role };
+    const formOptions = role === "Edificios" ? parameters.opcionesEdificioNuevo : "";
+    if (formOptions === "supervisores" || formOptions === "todos") options.supervisores = readBuildingSupervisors_();
+    const sellers = formOptions === "supervisores" ? [] : readSellers(role);
+    return submitResponse(true, "Vendedores cargados.", "edificio-sellers", sellers, options);
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudieron cargar los vendedores. Revisá los permisos de la planilla.", "edificio-sellers", []);
@@ -904,6 +927,14 @@ function readSellerSupervisors_() {
     console.error("No se pudieron cargar los supervisores de vendedores.");
   }
   return supervisors;
+}
+
+function readBuildingSupervisors_() {
+  const names = new Set(["Edificios", ...EXTERNAL_SUPERVISORS.values()]);
+  readSellerSupervisors_().forEach(function (supervisor) {
+    names.add(EXTERNAL_SUPERVISORS.get(supervisor) || supervisor);
+  });
+  return Array.from(names).sort(function (a, b) { return a.localeCompare(b, "es"); });
 }
 
 function findBuildingRow(sheet, id) {
@@ -935,15 +966,31 @@ function normalizeSearchDate(value, timeZone) {
     ? isoDate : "";
 }
 
+function normalizeSheetTime_(value, timeZone) {
+  if (value instanceof Date) return Utilities.formatDate(value, timeZone, "HH:mm");
+  const match = /[T ]((?:[01]?\d|2[0-3]):[0-5]\d)(?::[0-5]\d)?$/.exec(String(value).trim());
+  return match ? match[1].padStart(5, "0") : "";
+}
+
+function formatRecordDate_(value, timeZone) {
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? Utilities.formatDate(value, timeZone, "dd/MM/yyyy HH:mm:ss") : "";
+  }
+  const text = String(value || "").trim();
+  const match = /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})(?:[ T]((?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?))?$/.exec(text);
+  const date = match && normalizeSearchDate(match[1]);
+  if (!date) return text;
+  const time = match[2] ? " " + match[2].split(":").map(function (part) { return part.padStart(2, "0"); }).join(":") : "";
+  return date.split("-").reverse().join("/") + time;
+}
+
 function normalizeNextVisit_(value, timeZone) {
   const date = normalizeSearchDate(value, timeZone);
   if (!date) return "";
-  const time = value instanceof Date
-    ? Utilities.formatDate(value, timeZone, "HH:mm")
-    : ((/[T ]((?:[01]?\d|2[0-3]):[0-5]\d)(?::[0-5]\d)?$/.exec(String(value).trim()) || [])[1] || "");
+  const time = normalizeSheetTime_(value, timeZone);
   // Older date-only cells can be stored by Sheets as a Date at midnight.
   if (!time || (value instanceof Date && time === "00:00")) return date;
-  return date + "T" + time.padStart(5, "0");
+  return date + "T" + time;
 }
 
 function formatNextVisit_(value) {
@@ -1029,12 +1076,15 @@ function searchBuildings(parameters) {
           fechaProximaVisita: formatNextVisit_(row[visitColumn].trim())
         };
         if (isListing) {
+          const surveyDate = surveyDates[rowIndex][0];
           result.visitaHoy = normalizeSearchDate(visitDates[rowIndex][0], timeZone) === today;
-          result.fechaRelevamiento = normalizeSearchDate(surveyDates[rowIndex][0], timeZone);
+          result.fechaRelevamiento = normalizeSearchDate(surveyDate, timeZone);
+          result.horaRelevamiento = result.fechaRelevamiento ? normalizeSheetTime_(surveyDate, timeZone) : "";
           result.puntoBonificado = row[HEADERS.indexOf("PUNTO BONIFICADO?")].trim();
           result.cableado = row[HEADERS.indexOf("CABLEADO")].trim();
           result.vendedor = row[HEADERS.indexOf("VENDEDOR")].trim();
-          result.supervisor = sellerSupervisors.get(result.vendedor.replace(/\s+/g, " ").toLocaleLowerCase("es")) || "";
+          result.supervisor = String(row[HEADERS.indexOf("SUPERVISOR")] || "").trim() ||
+            sellerSupervisors.get(result.vendedor.replace(/\s+/g, " ").toLocaleLowerCase("es")) || "";
         }
         const contactColumns = ["ADMINISTRADOR", "CARGO", "TELEFONO", "CORREO"].map(function (header) {
           return getContactValues(row[HEADERS.indexOf(header)]);
@@ -1151,8 +1201,9 @@ function getBuildingTechnicalSheet(parameters) {
     const latitude = getValue("LATITUD");
     const longitude = getValue("LONGITUD");
     const record = {
-      fecha: getValue("FECHA"),
+      fecha: formatRecordDate_(sheet.getRange(rowNumber, HEADERS.indexOf("FECHA") + 1, 1, 1).getValues()[0][0], spreadsheet.getSpreadsheetTimeZone()),
       vendedor: getValue("VENDEDOR"),
+      supervisor: getValue("SUPERVISOR"),
       nombreEdificio: getValue("NOMBRE EDIFICIO"),
       tipoProyecto: getValue("TIPO DE PROYECTO"),
       direccion: [getValue("CALLE"), getValue("ALTURA")].filter(Boolean).join(" "),
@@ -1185,9 +1236,7 @@ function getBuildingTechnicalSheet(parameters) {
     FOLLOW_UP_FIELDS.forEach(function (field, index) {
       record[field.parameter] = getValue(field.header);
       const modifiedAt = modificationDates[index];
-      record[field.parameter + "Modificado"] = modifiedAt instanceof Date
-        ? Utilities.formatDate(modifiedAt, spreadsheet.getSpreadsheetTimeZone(), "dd/MM/yyyy HH:mm:ss")
-        : String(modifiedAt || "");
+      record[field.parameter + "Modificado"] = formatRecordDate_(modifiedAt, spreadsheet.getSpreadsheetTimeZone());
     });
 
     return submitResponse(true, "Ficha técnica cargada.", "edificio-technical-sheet", [], record);
@@ -1243,6 +1292,7 @@ function getBuildingData(parameters) {
     telefono: telephones.join("\n"),
     correo: emails.join("\n"),
     cargos: cargos,
+    telefonos: telephones,
     emails: emails,
     presenciaCompetencia: presenciaCompetencia,
     empresa: empresa,
@@ -1282,6 +1332,11 @@ function validateBuildingData(building, sellerAssignedBySession) {
       (building.latitud === null) !== (building.longitud === null) ||
       (building.googleMaps && !/^https:\/\/www\.google\.com\/maps\//.test(building.googleMaps))) {
     return "Revisá los campos obligatorios y los valores numéricos.";
+  }
+
+  const [primaryPhone, ...additionalPhones] = building.telefonos;
+  if (!isContactPhone_(primaryPhone) || additionalPhones.some(function (phone) { return phone && !isContactPhone_(phone); })) {
+    return "Ingresá un teléfono válido para el contacto principal y revisá los teléfonos adicionales.";
   }
 
   if (building.emails.some(function (value) {
@@ -1347,6 +1402,10 @@ function saveEdificioNuevo(parameters) {
   if (role === "Edificios" || role === "Full") {
     building.vendedor = String(actor.nombre || actor.usuario || "").trim();
   }
+  const supervisor = role === "Edificios" ? "Edificios" : String(parameters.supervisor || "").trim();
+  if (supervisor && role !== "Edificios" && !readBuildingSupervisors_().includes(supervisor)) {
+    return submitResponse(false, "Seleccioná un supervisor disponible.");
+  }
   const validationMessage = validateBuildingData(building, role === "Full" && Boolean(building.vendedor));
   if (validationMessage) {
     return submitResponse(false, validationMessage);
@@ -1374,7 +1433,7 @@ function saveEdificioNuevo(parameters) {
       building.deptos,
       safeSheetText(building.administrador),
       safeSheetText(building.cargo),
-      safeSheetText(building.telefono),
+      userSheetText_(building.telefono),
       safeSheetText(building.correo),
       building.presenciaCompetencia,
       building.empresa,
@@ -1394,7 +1453,8 @@ function saveEdificioNuevo(parameters) {
       "",
       "",
       building.ventaFueraZona,
-      safeSheetText(building.calleTransversal)
+      safeSheetText(building.calleTransversal),
+      safeSheetText(supervisor)
     ]);
     sheet.getRange(sheet.getLastRow(), HEADERS.indexOf("FECHA") + 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
 
@@ -1580,10 +1640,16 @@ function ensureSheetSchema(spreadsheet, readOnly) {
   }
   if (readOnly) return null;
 
+  if (sameHeaders(currentHeaders, HEADERS_WITHOUT_SUPERVISOR)) {
+    sheet.insertColumnAfter(currentHeaders.length);
+    sheet.getRange(1, currentHeaders.length + 1).setValue("SUPERVISOR");
+    return sheet;
+  }
+
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_CROSS_STREET)) {
     sheet.insertColumnAfter(currentHeaders.length);
     sheet.getRange(1, currentHeaders.length + 1).setValue("CALLE TRANSVERSAL");
-    return sheet;
+    return ensureSheetSchema(spreadsheet);
   }
 
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_OUT_OF_ZONE)) {

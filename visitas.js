@@ -33,9 +33,7 @@
     // Usar la fecha local evita cambiar de día al convertirla a UTC.
     form.elements.busqueda.value = today.getFullYear() + "-" +
       String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
-    document.getElementById("today-visits-date").textContent = today.toLocaleDateString("es-AR", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric"
-    });
+    document.getElementById("today-visits-date").textContent = form.elements.busqueda.value.split("-").reverse().join("/");
     form.action = edificioAuth.endpoint;
     pending = true;
     retry.hidden = true;

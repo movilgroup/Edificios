@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261204-apps-script"></script>
+  <script src="auth.js?v=20261205-apps-script-telefono"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -757,7 +757,7 @@
   <footer class="site-footer">
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
-  <script src="fecha-busqueda.js"></script>
+  <script src="fecha-busqueda.js?v=fecha-latinoamerica"></script>
   <script>
     const GOOGLE_APPS_SCRIPT_URL = edificioAuth.endpoint;
     const buildingSearchMenu = document.getElementById("building-search-menu");
@@ -827,7 +827,7 @@
       searchQuery.value = "";
       const byDate = isDateSearch();
       searchQuery.type = byDate ? "text" : "search";
-      searchQuery.placeholder = byDate ? "dd/mm/aaaa" : "";
+      searchQuery.placeholder = byDate ? "dd/mm/yyyy" : "";
       searchQuery.inputMode = byDate ? "numeric" : "search";
       searchQuery.setCustomValidity("");
       searchCalendar.hidden = !byDate;
@@ -892,7 +892,7 @@
 
       const sections = [
         ["Datos generales", [
-          ["Vendedor", "vendedor"], ["Fecha de registro", "fecha"],
+          ["Vendedor", "vendedor"], ["Supervisor", "supervisor"], ["Fecha de registro", "fecha"],
           ["Tipo de Proyecto", "tipoProyecto"],
           ["Coordenadas", "coordenadas"], ["Torres", "torres"],
           ["Pisos", "pisos"], ["Lotes", "lotes"],
@@ -966,7 +966,7 @@
         sectionData[1].forEach(function (field) {
           const entry = document.createElement("div");
           if (["torres", "pisos", "lotes"].includes(field[1])) entry.className = "sheet-stat";
-          if (["vendedor", "fecha", "coordenadas"].includes(field[1])) entry.className = "sheet-full";
+          if (["vendedor", "supervisor", "fecha", "coordenadas"].includes(field[1])) entry.className = "sheet-full";
           if (field[1] === "cantidadVisitas") entry.className = "sheet-full sheet-visits";
           if (sectionData[0] === "Estado" && field[1] === "gestionRealizada") entry.className = "sheet-full";
           const term = document.createElement("dt");
@@ -1153,7 +1153,7 @@
       const byDate = isDateSearch();
       searchValue.value = byDate ? readSearchDate() : searchQuery.value;
       searchQuery.setCustomValidity(byDate && !searchValue.value
-        ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "");
+        ? "Ingresá una fecha válida en formato dd/mm/yyyy." : "");
       if (!searchForm.reportValidity()) {
         return;
       }

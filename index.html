@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261204-apps-script"></script>
+  <script src="auth.js?v=20261205-apps-script-telefono"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -158,14 +158,9 @@
       .building-counters .building-counter { text-align: center; }
       .building-counter span { display: block; color: #bbb; line-height: 1.5; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
       .building-counter strong { display: block; margin-top: 12px; color: #fff; font-size: calc(36px - var(--desktop-font-reduction, 0px)); }
-      .building-seller-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-      .building-seller-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
-      #dashboard-building-seller { min-width: 0; max-width: 100%; padding: 8px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
+      .building-counters > .dashboard-filters { grid-column: 1 / -1; }
       #dashboard-building-seller:has(> option:checked:not([value=""])) { background: #d72d32; border-color: #d72d32; }
       #dashboard-building-seller option { background: #242424; }
-      .building-date-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-      .building-date-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
-      #dashboard-building-date { color-scheme: dark; min-width: 0; max-width: 100%; padding: 8px; border: 1px solid #666; border-radius: 8px; background: #242424; color: #fff; font: inherit; }
       #dashboard-building-clear-date { border: 1px solid #666; border-radius: 8px; background: #333; color: #fff; padding: 8px; font: inherit; cursor: pointer; }
       #dashboard-building-date-status { margin: 10px 0 0; color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
       .building-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
@@ -202,20 +197,26 @@
       body.has-supervisor-sidebar.terrain-menu main { max-width: 1280px; padding: 24px 20px 36px; }
       body.has-supervisor-sidebar.terrain-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 24px; }
       body.has-supervisor-sidebar.terrain-menu #terrain-dashboard { display: grid; width: 100%; gap: 18px; margin-bottom: 24px; }
-      .terrain-date-filter { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 12px; }
-      .terrain-date-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-left: auto; }
-      .terrain-date-filter label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
-      #terrain-date, #terrain-seller { color-scheme: dark; background: #242424; color: #fff; border: 1px solid #666; border-radius: 8px; padding: 10px; font: inherit; min-width: 0; max-width: 100%; }
-      .terrain-overview { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 24px; align-items: start; }
+      .dashboard-filters, .dashboard-filter-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .dashboard-filters label { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
+      .dashboard-filters :is(select, input) { color-scheme: dark; background: #242424; color: #fff; border: 1px solid #666; border-radius: 8px; padding: 10px; font: inherit; min-width: 0; max-width: 100%; }
+      .dashboard-filters [data-filter-active="true"] { background-color: #a51d28; border-color: #ef4444; }
+      .dashboard-date-entry { position: relative; display: flex; min-width: 0; }
+      :is(#home-date-filter, .dashboard-filters) .dashboard-date-entry > input[type="text"] { flex: 1; width: 100%; min-width: 0; border-radius: 8px 0 0 8px; }
+      :is(#home-date-filter, .dashboard-filters) .dashboard-calendar { display: grid; flex: 0 0 42px; place-items: center; padding: 0; border: 1px solid #666; border-left: 0; border-radius: 0 8px 8px 0; background: #242424; color: #fff; cursor: pointer; }
+      .dashboard-calendar:disabled { opacity: .6; cursor: default; }
+      :is(#home-date-filter, .dashboard-filters) .dashboard-native-date { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+      .terrain-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
       #terrain-counters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
       .terrain-chart { min-width: 0; border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 22px; margin: 0; }
-      .terrain-chart h2 { margin: 0 0 24px; font-size: calc(20px - var(--desktop-font-reduction, 0px)); text-transform: uppercase; }
+      #terrain-chart-title { margin: 0; font-size: calc(20px - var(--desktop-font-reduction, 0px)); text-transform: uppercase; }
       #terrain-chart-empty { color: #bbb; line-height: 1.5; margin: 0; }
       #terrain-chart-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
       #terrain-chart-bars li { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; }
       .terrain-bar-label { text-align: right; overflow-wrap: anywhere; color: #ddd; font-size: calc(14px - var(--desktop-font-reduction, 0px)); }
       .terrain-bar-track { background: repeating-linear-gradient(to right, #444 0, #444 1px, transparent 1px, transparent 33.333%); }
       .terrain-bar { display: block; min-width: 32px; padding: 10px 8px; border-radius: 0 5px 5px 0; background: #d72d32; color: #fff; text-align: right; font-weight: 700; }
+      .terrain-bar-leader { background: #e7bb4f; color: #211700; }
       #terrain-chart-axis { display: flex; justify-content: space-between; margin: 12px 0 0 152px; font-size: calc(12px - var(--desktop-font-reduction, 0px)); color: #bbb; }
       #terrain-status { margin: 0; color: #bbb; line-height: 1.5; }
       .terrain-table-wrap { min-width: 0; overflow-x: auto; border: 1px solid #444; border-radius: 12px; }
@@ -235,6 +236,15 @@
       body.has-supervisor-sidebar.buildings-menu #menu-title { align-self: stretch; text-align: left; color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; margin: 0 0 64px; }
       body.has-supervisor-sidebar.buildings-menu main > nav { max-width: 650px; }
       body.has-supervisor-sidebar.buildings-menu #back-to-supervisor { display: none; }
+    }
+
+    @media (min-width: 1024px) {
+      #terrain-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dashboard-filters { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr); align-items: end; gap: 12px; }
+      .dashboard-date-controls { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; }
+      .dashboard-date-controls label { grid-column: 1 / -1; }
+      .dashboard-date-controls > button { margin-left: 8px; }
+      .dashboard-filters :is(select, input, button) { box-sizing: border-box; height: 45px; }
     }
 
     .logout-button {
@@ -359,14 +369,12 @@
       body.buildings-menu:not(.has-supervisor-sidebar) main > nav { display: grid; }
       body.has-supervisor-sidebar .building-counters {
         grid-template-areas:
-          "seller seller"
-          "date date"
+          "filters filters"
           "total connected"
           "today bonus";
         gap: 10px;
       }
-      .building-seller-filter { grid-area: seller; }
-      .building-date-filter { grid-area: date; }
+      .building-counters > .dashboard-filters { grid-area: filters; }
       .building-counter-total { grid-area: total; }
       .building-counter-connected { grid-area: connected; }
       .building-counter-today { grid-area: today; }
@@ -377,16 +385,12 @@
       .building-counters .building-counter span { font-size: 13px; line-height: 18px; }
       .building-counters .building-counter strong { margin-top: 8px; }
       body.has-supervisor-sidebar .building-counter strong { font-size: 30px; }
-      body.has-supervisor-sidebar .building-date-filter { justify-content: flex-start; }
-      body.has-supervisor-sidebar .building-seller-filter,
-      body.has-supervisor-sidebar .building-date-filter,
-      body.has-supervisor-sidebar .terrain-date-filter,
-      body.has-supervisor-sidebar .terrain-date-controls { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin-left: 0; gap: 8px; }
       body.has-supervisor-sidebar .building-shortcuts { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
       body.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
-      body.has-supervisor-sidebar .terrain-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-      body.has-supervisor-sidebar .terrain-chart { padding: 16px 12px; }
-      body.has-supervisor-sidebar .terrain-chart h2 { font-size: 17px; line-height: 1.4; }
+      .terrain-overview { gap: 0; }
+      #terrain-counters { order: -1; margin-bottom: 16px; }
+      #terrain-chart-title { padding: 16px 12px 0; border: 1px solid #444; border-bottom: 0; border-radius: 14px 14px 0 0; background: #1b1b1b; font-size: 17px; line-height: 1.4; }
+      .terrain-chart { padding: 24px 12px 16px; border-top: 0; border-radius: 0 0 14px 14px; }
       #terrain-chart-bars li { grid-template-columns: 80px minmax(0, 1fr); gap: 8px; }
       #terrain-chart-axis { margin-left: 88px; }
       .terrain-bar-label { font-size: 12px; }
@@ -492,7 +496,11 @@
     <p id="dashboard-welcome">Bienvenido a la plataforma de control, seguimiento y analisis de MovilGroup SRL Paraguay.</p>
     <div id="home-date-filter" role="group" aria-label="Filtrar gráficos por fecha de relevamiento">
       <label for="home-date">Fecha de relevamiento</label>
-      <input id="home-date" type="date" aria-describedby="home-date-status">
+      <div class="dashboard-date-entry">
+        <input id="home-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off" aria-describedby="home-date-status">
+        <button id="home-date-calendar" class="dashboard-calendar" type="button" aria-label="Abrir calendario"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg></button>
+        <input id="home-date-picker" class="dashboard-native-date" type="date" tabindex="-1" aria-label="Calendario de relevamiento">
+      </div>
       <button id="home-clear-date" type="button" hidden>Ver todas las fechas</button>
       <span id="home-date-status" role="status">Mostrando todas las fechas.</span>
     </div>
@@ -541,19 +549,33 @@
     <div id="buildings-dashboard" aria-label="Resumen de Edificios">
       <div class="building-summary">
         <div class="building-counters" aria-live="polite">
-          <div class="building-seller-filter">
-            <label for="dashboard-building-seller">Vendedor</label>
-            <select id="dashboard-building-seller" disabled>
-              <option value="">Todos los vendedores</option>
-            </select>
-          </div>
-          <div class="building-date-filter">
-            <label for="dashboard-building-date">Fecha de relevamiento</label>
-            <input id="dashboard-building-date" type="date" disabled>
-            <button id="dashboard-building-clear-date" type="button" hidden>Ver total</button>
+          <div class="dashboard-filters">
+            <div class="dashboard-filter-field">
+              <label for="dashboard-building-seller">Vendedor</label>
+              <select id="dashboard-building-seller" disabled>
+                <option value="">Todos los vendedores</option>
+              </select>
+            </div>
+            <div class="dashboard-filter-field">
+              <label for="dashboard-building-shift">Turno</label>
+              <select id="dashboard-building-shift" disabled>
+                <option value="">Todos los turnos</option>
+                <option value="morning">Mañana (08:00–13:00)</option>
+                <option value="afternoon">Tarde (14:00–22:00)</option>
+              </select>
+            </div>
+            <div class="dashboard-filter-field dashboard-date-controls">
+              <label for="dashboard-building-date">Fecha de relevamiento</label>
+              <div class="dashboard-date-entry">
+                <input id="dashboard-building-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off" disabled>
+                <button id="dashboard-building-date-calendar" class="dashboard-calendar" type="button" aria-label="Abrir calendario" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg></button>
+                <input id="dashboard-building-date-picker" class="dashboard-native-date" type="date" tabindex="-1" aria-label="Calendario de relevamiento" disabled>
+              </div>
+              <button id="dashboard-building-clear-date" type="button" hidden>Ver total</button>
+            </div>
           </div>
           <div class="building-counter building-counter-total">
-            <span id="dashboard-building-total-label">Cantidad de Edificios relevados</span>
+            <span>Cantidad de Edificios relevados</span>
             <strong id="dashboard-building-total">—</strong>
             <p id="dashboard-building-date-status" hidden></p>
           </div>
@@ -585,29 +607,43 @@
     </div>
 
     <section id="terrain-dashboard" aria-label="Resumen de Externos">
-      <div class="terrain-date-filter">
-        <label for="terrain-seller">Vendedor</label>
-        <select id="terrain-seller" disabled>
-          <option value="">Todos los vendedores</option>
-        </select>
-        <div class="terrain-date-controls">
+      <div class="dashboard-filters">
+        <div class="dashboard-filter-field">
+          <label for="terrain-seller">Vendedor</label>
+          <select id="terrain-seller" disabled>
+            <option value="">Todos los vendedores</option>
+          </select>
+        </div>
+        <div class="dashboard-filter-field">
+          <label for="terrain-shift">Turno</label>
+          <select id="terrain-shift" disabled>
+            <option value="">Todos los turnos</option>
+            <option value="morning">Mañana (08:00–13:00)</option>
+            <option value="afternoon">Tarde (14:00–22:00)</option>
+          </select>
+        </div>
+        <div class="dashboard-filter-field dashboard-date-controls">
           <label for="terrain-date">Fecha de relevamiento</label>
-          <input id="terrain-date" type="date" disabled>
+          <div class="dashboard-date-entry">
+            <input id="terrain-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off" disabled>
+            <button id="terrain-date-calendar" class="dashboard-calendar" type="button" aria-label="Abrir calendario" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg></button>
+            <input id="terrain-date-picker" class="dashboard-native-date" type="date" tabindex="-1" aria-label="Calendario de relevamiento" disabled>
+          </div>
           <button id="terrain-clear-date" class="logout-button" type="button" hidden>Ver total</button>
         </div>
       </div>
-      <div class="terrain-overview">
-      <div id="terrain-counters" aria-live="polite">
-        <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-total">—</strong></div>
-        <div class="building-counter"><span>Total vendedores activos</span><strong id="terrain-active-sellers">—</strong></div>
-      </div>
-      <section class="terrain-chart" aria-labelledby="terrain-chart-title">
+      <section class="terrain-overview" aria-labelledby="terrain-chart-title">
         <h2 id="terrain-chart-title">Relevamientos por vendedor</h2>
-        <p id="terrain-chart-empty">No hay datos disponibles para mostrar el gráfico.</p>
-        <ul id="terrain-chart-bars" aria-label="Cantidad de relevamientos por vendedor"></ul>
-        <div id="terrain-chart-axis" aria-hidden="true" hidden></div>
+        <div id="terrain-counters" aria-live="polite">
+          <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-total">—</strong></div>
+          <div class="building-counter"><span>Total vendedores activos</span><strong id="terrain-active-sellers">—</strong></div>
+        </div>
+        <div class="terrain-chart">
+          <p id="terrain-chart-empty">No hay datos disponibles para mostrar el gráfico.</p>
+          <ul id="terrain-chart-bars" aria-label="Cantidad de relevamientos por vendedor"></ul>
+          <div id="terrain-chart-axis" aria-hidden="true" hidden></div>
+        </div>
       </section>
-      </div>
       <div class="terrain-table-wrap">
         <table id="terrain-sellers-table" aria-label="Relevamientos y participación por vendedor">
           <thead><tr><th scope="col">Supervisor</th><th scope="col">Vendedor</th><th scope="col">Relevamientos</th><th scope="col">Participación</th></tr></thead>
@@ -654,7 +690,7 @@
     <input type="hidden" name="criterio" value="fechaProximaVisita">
     <input type="hidden" name="busqueda">
   </form>
-  <script src="visitas.js"></script>
+  <script src="visitas.js?v=fecha-latinoamerica"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const supervisor = edificioAuth.hasRole("Supervisor");
@@ -758,10 +794,12 @@
       });
     })();
   </script>
-  <script src="edificios.js"></script>
-  <script src="inicio.js"></script>
-  <script src="terreno.js?v=20261130-datos"></script>
-  <script src="inicio-terreno.js?v=20261130-datos"></script>
+  <script src="turnos.js"></script>
+  <script src="fecha-busqueda.js?v=fecha-latinoamerica"></script>
+  <script src="edificios.js?v=fecha-latinoamerica"></script>
+  <script src="inicio.js?v=fecha-latinoamerica"></script>
+  <script src="terreno.js?v=fecha-latinoamerica"></script>
+  <script src="inicio-terreno.js?v=fecha-latinoamerica"></script>
   <script src="terreno-datos.js?v=20261130-datos"></script>
 </body>
 </html>

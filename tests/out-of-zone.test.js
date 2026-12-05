@@ -26,11 +26,12 @@ let lockAcquisitions = 0;
 let flushes = 0;
 const api = new Function('SpreadsheetApp', 'LockService', source + `
   readSellers = () => ['Test'];
-  getAuthSession = token => token === 'full' ? { rol: 'Full', nombre: 'Vendedor Full' } : null;
+  readSellerSupervisors_ = () => new Map([['test', 'Supervisor de Relevamientos'], ['otro', 'Rojas']]);
+  getAuthSession = token => ({full: { rol: 'Full', nombre: 'Vendedor Full' }, edificios: { rol: 'Edificios', nombre: 'Test' }}[token] || null);
   createUniqueId = () => 7;
-  submitResponse = (success, message) => ({success, message});
+  submitResponse = (success, message, type, results, record) => ({success, message, type, results, record});
   return {doPost, getBuildingData, saveEdificioNuevo, ensureSheetSchema, getBuildingReadSheet_, HEADERS,
-    HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
+    HEADERS_WITHOUT_SUPERVISOR, HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
 `)(
   { openById: () => spreadsheet, flush() { flushes += 1; } },
   { getScriptLock: () => ({ waitLock() { lockAcquisitions += 1; }, hasLock: () => true, releaseLock() {} }) }
@@ -55,8 +56,11 @@ assert.deepEqual(currentHeaders, api.HEADERS, 'Earlier schema receives both miss
 currentHeaders = api.HEADERS_WITHOUT_CROSS_STREET.slice();
 api.ensureSheetSchema(spreadsheet);
 assert.deepEqual(currentHeaders, api.HEADERS, 'Cross street is appended without shifting existing columns');
+currentHeaders = api.HEADERS_WITHOUT_SUPERVISOR.slice();
+api.ensureSheetSchema(spreadsheet);
+assert.deepEqual(currentHeaders, [...api.HEADERS_WITHOUT_SUPERVISOR, 'SUPERVISOR'], 'Supervisor is appended to the current schema');
 
-const parameters = { vendedor: 'Test', nombreEdificio: 'Prueba', tipoProyecto: api.PROJECT_TYPES[0], calle: 'Calle', altura: '100', torres: '0', pisos: '0', deptos: '0', presenciaCompetencia: 'No' };
+const parameters = { vendedor: 'Test', nombreEdificio: 'Prueba', tipoProyecto: api.PROJECT_TYPES[0], calle: 'Calle', altura: '100', torres: '0', pisos: '0', deptos: '0', presenciaCompetencia: 'No', telefono: '0981-123456' };
 assert.equal(api.getBuildingData(parameters).ventaFueraZona, 'No');
 assert.equal(api.getBuildingData(parameters).calleTransversal, '');
 for (const value of ['No', 'Si']) {
@@ -66,18 +70,32 @@ for (const value of ['No', 'Si']) {
   assert.equal(row.length, api.HEADERS.length, 'Saved row follows the expanded schema');
   assert.equal(row[api.HEADERS.indexOf('VENTA FUERA DE ZONA')], value);
   assert.equal(row[api.HEADERS.indexOf('CALLE TRANSVERSAL')], 'Calle secundaria');
+  assert.equal(row[api.HEADERS.indexOf('TELEFONO')], "'0981-123456", 'Building phones are stored as text to keep their initial zero');
   assert.equal(row[api.HEADERS.indexOf('ID')], 7, 'Existing column positions remain correct');
 }
 const count = saved.length;
 assert.equal(api.saveEdificioNuevo({ ...parameters, ventaFueraZona: 'invalid' }).success, false);
 assert.equal(saved.length, count, 'Invalid values are not saved');
+for (const telefono of ['', '0981-ABCDEF', '1-----', '\n0981-123456', '0981-123456\notro']) {
+  assert.equal(api.saveEdificioNuevo({ ...parameters, telefono }).success, false, 'Rejects a missing primary phone or invalid supplied phone');
+}
+assert.equal(api.saveEdificioNuevo({ ...parameters, administrador: 'Principal\nAdicional' }).success, true, 'Additional contacts may omit their phone');
+assert.equal(api.saveEdificioNuevo({ ...parameters, telefono: '0981123456\n+595981123457' }).success, true, 'Multiple and international phones are accepted');
 for (const empresa of ['TIGO', 'PERSONAL', 'CLARO', 'NEO', 'COPACO', 'Otros']) {
   const response = api.saveEdificioNuevo({ ...parameters, presenciaCompetencia: 'Si', empresa, promocionCompetencia: 'Sin bonificación' });
   assert.equal(response.success, true, empresa + ': ' + response.message);
   assert.equal(saved.at(-1)[api.HEADERS.indexOf('EMPRESA')], empresa);
 }
 assert.equal(api.saveEdificioNuevo({ ...parameters, presenciaCompetencia: 'Si', empresa: 'Inventada', promocionCompetencia: 'Sin bonificación' }).success, false);
-const fullRegistration = api.doPost({ parameter: { ...parameters, sessionToken: 'full' } });
+const options = api.doPost({ parameter: { action: 'obtenerVendedores', sessionToken: 'full', rolVendedor: 'Edificios', opcionesEdificioNuevo: 'supervisores' } });
+assert.deepEqual(options.results, [], 'Full only loads supervisors and keeps its assigned seller');
+assert.deepEqual(options.record.supervisores, ['Brito Pozo Yadira', 'Caceres Riveros Carlos Ruben', 'Edificios', 'Rojas Gayoso Jorge', 'Supervisor de Relevamientos']);
+const fullRegistration = api.doPost({ parameter: { ...parameters, sessionToken: 'full', supervisor: 'Supervisor de Relevamientos' } });
 assert.equal(fullRegistration.success, true, fullRegistration.message);
 assert.equal(saved.at(-1)[api.HEADERS.indexOf('VENDEDOR')], 'Vendedor Full', 'Full registration uses the seller name from the session');
+assert.equal(saved.at(-1)[api.HEADERS.indexOf('SUPERVISOR')], 'Supervisor de Relevamientos');
+const buildingRegistration = api.doPost({ parameter: { ...parameters, sessionToken: 'edificios', supervisor: 'Rojas Gayoso Jorge' } });
+assert.equal(buildingRegistration.success, true, buildingRegistration.message);
+assert.equal(saved.at(-1)[api.HEADERS.indexOf('SUPERVISOR')], 'Edificios', 'Edificios ignores the submitted supervisor and always stores Edificios');
+assert.equal(api.doPost({ parameter: { ...parameters, sessionToken: 'full', supervisor: 'Inventado' } }).success, false);
 console.log('Out-of-zone defaults, registration and schema migration checks passed.');

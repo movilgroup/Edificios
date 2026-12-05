@@ -1,11 +1,13 @@
+function readDisplayDate(value) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return "";
+  const isoDate = match[3] + "-" + match[2] + "-" + match[1];
+  const date = new Date(isoDate + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate ? isoDate : "";
+}
+
 function bindSearchDate(query, calendar, picker, isDateSearch) {
-  function readDate() {
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(query.value.trim());
-    if (!match) return "";
-    const isoDate = match[3] + "-" + match[2] + "-" + match[1];
-    const date = new Date(isoDate + "T00:00:00Z");
-    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate ? isoDate : "";
-  }
+  const readDate = () => readDisplayDate(query.value);
 
   query.addEventListener("input", function () {
     if (isDateSearch()) {
@@ -28,10 +30,27 @@ function bindSearchDate(query, calendar, picker, isDateSearch) {
     }
   });
   picker.addEventListener("change", function () {
-    if (!picker.value) return;
+    if (!picker.value || query.disabled) return;
     query.value = picker.value.split("-").reverse().join("/");
     query.dispatchEvent(new Event("input"));
+    query.dispatchEvent(new Event("change", { bubbles: true }));
     query.focus();
   });
   return readDate;
+}
+
+function bindDashboardDate(input) {
+  const calendar = document.getElementById(input.id + "-calendar");
+  const picker = document.getElementById(input.id + "-picker");
+  const read = bindSearchDate(input, calendar, picker, () => true);
+  input.addEventListener("change", function () {
+    input.setCustomValidity(input.value && !read() ? "Ingresá una fecha válida en formato dd/mm/yyyy." : "");
+    if (input.validity.customError) input.reportValidity();
+  });
+  return {
+    read,
+    setDisabled(disabled) {
+      input.disabled = calendar.disabled = picker.disabled = disabled;
+    }
+  };
 }

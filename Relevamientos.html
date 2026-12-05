@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261204-apps-script"></script>
+  <script src="auth.js?v=20261205-apps-script-telefono"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
@@ -22,12 +22,20 @@
     <h1>Relevamientos</h1>
     <form id="survey-form" method="post" target="survey-response">
       <input type="hidden" name="action" value="registrarRelevamiento">
-      <a class="button" href="ConsultaTerreno.html?criterio=fechaCarga">Fecha Carga</a>
       <div class="survey-field">
         <label for="survey-seller">Vendedor</label>
         <input id="survey-seller" name="vendedor" type="text" readonly required>
         <p id="external-sellers-status" role="status" aria-live="polite" hidden></p>
         <button id="external-sellers-retry" class="button" type="button" hidden>Reintentar cargar vendedores</button>
+      </div>
+      <div class="survey-field">
+        <label for="survey-supervisor">Supervisor <span class="survey-required" aria-hidden="true">*</span></label>
+        <select id="survey-supervisor" name="supervisor" required>
+          <option value="">Seleccionar supervisor</option>
+          <option value="Rojas">Rojas Gayoso Jorge</option>
+          <option value="Carlos">Caceres Riveros Carlos Ruben</option>
+          <option value="Yadira">Brito Pozo Yadira</option>
+        </select>
       </div>
       <div class="survey-field">
         <label for="survey-customer">Nombre y Apellido <span class="survey-required" aria-hidden="true">*</span></label>
@@ -45,12 +53,12 @@
       <div class="survey-field">
         <label for="survey-coordinates">Coordenadas <span class="survey-required" aria-hidden="true">*</span></label>
         <div class="survey-coordinates-row">
-          <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code con localidad" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
+          <input id="survey-coordinates" name="coordenadas" type="text" placeholder="Latitud, longitud o Plus Code" autocomplete="off" aria-describedby="survey-coordinates-hint" required>
           <button id="survey-open-map" type="button" aria-label="Abrir Google Maps" title="Abrir Google Maps">
             <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
           </button>
         </div>
-        <small id="survey-coordinates-hint">Pegá coordenadas de Google Maps o un Plus Code. Los códigos cortos deben incluir la localidad.</small>
+        <small id="survey-coordinates-hint">Pegá coordenadas de Google Maps o un Plus Code.</small>
         <input id="survey-latitude" name="latitud" type="hidden">
         <input id="survey-longitude" name="longitud" type="hidden">
       </div>
@@ -69,8 +77,8 @@
         <input id="survey-cross-street" name="calleTransversal" type="text">
       </div>
       <div class="survey-field">
-        <label for="survey-contact">Contacto</label>
-        <input id="survey-contact" name="contacto" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981123456 o +595981123456.">
+        <label for="survey-contact">Contacto <span class="survey-required" aria-hidden="true">*</span></label>
+        <input id="survey-contact" name="contacto" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XX-XXXXXX" pattern="(?=(?:[^0-9]*[0-9]){6})\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981-123456 o +595981123456." required>
       </div>
       <div class="survey-field">
         <label for="survey-company">Empresa Actual <span class="survey-required" aria-hidden="true">*</span></label>
@@ -159,6 +167,6 @@
   </footer>
   </main>
   <script src="terreno-formularios-loader.js"></script>
-  <script src="relevamientos.js?v=20261203-mapa"></script>
+  <script src="relevamientos.js?v=contacto-requerido"></script>
 </body>
 </html>

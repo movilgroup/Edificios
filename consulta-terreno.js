@@ -27,7 +27,7 @@
   let cancel = null;
   let sequence = 0;
   const fields = [
-    ["Fecha Relevamiento", "fecha"], ["Vendedor", "vendedor"], ["Ciudad", "ciudad"],
+    ["Fecha Relevamiento", "fecha"], ["Vendedor", "vendedor"], ["Supervisor", "supervisor"], ["Ciudad", "ciudad"],
     ["Calle Principal", "direccion"], ["Altura", "altura"], ["Calle transversal", "calleTransversal"],
     ["Coordenadas / Plus Code", "coordenadas"], ["Contacto", "contacto"], ["Empresa actual", "empresaActual"],
     ["Tipo de servicio", "tipoServicio"], ["Pago mensual", "pagoMensual"],
@@ -53,7 +53,7 @@
     label.textContent = byDate ? "Buscar por fecha de carga" : "Buscar por Nombre";
     query.type = byDate ? "text" : "search";
     query.inputMode = byDate ? "numeric" : "search";
-    query.placeholder = byDate ? "dd/mm/aaaa" : "Ingresá el nombre";
+    query.placeholder = byDate ? "dd/mm/yyyy" : "Ingresá el nombre";
     query.setCustomValidity("");
     calendar.hidden = picker.hidden = !byDate;
     query.parentElement.classList.toggle("has-calendar", byDate);
@@ -83,7 +83,7 @@
     }
     const value = byDate ? readDate() : query.value.trim();
     if (!value) {
-      query.setCustomValidity(byDate ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "Ingresá un nombre para buscar.");
+      query.setCustomValidity(byDate ? "Ingresá una fecha válida en formato dd/mm/yyyy." : "Ingresá un nombre para buscar.");
       query.reportValidity();
       return;
     }

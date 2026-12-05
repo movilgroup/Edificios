@@ -1,7 +1,9 @@
 (function () {
   "use strict";
   const date = document.getElementById("terrain-date");
+  const dateControl = bindDashboardDate(date);
   const sellerFilter = document.getElementById("terrain-seller");
+  const shiftFilter = document.getElementById("terrain-shift");
   const clear = document.getElementById("terrain-clear-date");
   const status = document.getElementById("terrain-status");
   let records = [];
@@ -36,9 +38,9 @@
   function renderChart(filtered) {
     const grouped = new Map();
     filtered.forEach(function (record) {
-      const seller = String(record.vendedor || "").trim().replace(/\s+/g, " ") || "Sin vendedor";
+      const seller = sellerName(record);
       const key = seller.toLocaleLowerCase("es");
-      if (!grouped.has(key)) grouped.set(key, { seller: seller, count: 0 });
+      if (!grouped.has(key)) grouped.set(key, { seller: seller || "Sin vendedor", hasSeller: Boolean(seller), count: 0 });
       grouped.get(key).count += 1;
     });
     const groups = Array.from(grouped.values()).sort(function (a, b) {
@@ -55,6 +57,7 @@
     if (!groups.length) return;
     const step = Math.max(1, Math.ceil(groups[0].count / 3));
     const maximum = step * 3;
+    const leader = groups.find(function (group) { return group.hasSeller; });
     groups.forEach(function (group) {
       const row = document.createElement("li");
       const label = document.createElement("span");
@@ -63,7 +66,8 @@
       const track = document.createElement("div");
       track.className = "terrain-bar-track";
       const bar = document.createElement("span");
-      bar.className = "terrain-bar";
+      const isLeader = group.hasSeller && group.count === leader?.count;
+      bar.className = isLeader ? "terrain-bar terrain-bar-leader" : "terrain-bar";
       bar.style.width = (group.count / maximum * 100) + "%";
       bar.textContent = group.count;
       track.appendChild(bar);
@@ -93,7 +97,7 @@
       const cell = document.createElement("td");
       cell.colSpan = 4;
       cell.className = "terrain-table-empty";
-      cell.textContent = "No hay relevamientos para la fecha seleccionada.";
+      cell.textContent = "No hay relevamientos para los filtros seleccionados.";
       row.appendChild(cell);
       body.appendChild(row);
       return;
@@ -114,9 +118,15 @@
 
   function render() {
     if (!ready) return;
+    const selectedDate = dateControl.read();
+    date.dataset.filterActive = String(Boolean(selectedDate));
+    for (const filter of [sellerFilter, shiftFilter]) {
+      filter.dataset.filterActive = String(Boolean(filter.value));
+    }
     const filtered = records.filter(function (record) {
-      return (!date.value || record.fecha === date.value) &&
-        (!sellerFilter.value || sellerName(record).toLocaleLowerCase("es") === sellerFilter.value);
+      return (!selectedDate || record.fecha === selectedDate) &&
+        (!sellerFilter.value || sellerName(record).toLocaleLowerCase("es") === sellerFilter.value) &&
+        window.relevamientoEnTurno(record.hora, shiftFilter.value);
     });
     const sellers = new Set(filtered.map(function (record) {
       return String(record.vendedor || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
@@ -126,11 +136,11 @@
     renderSellers(filtered);
     renderChart(filtered);
     clear.hidden = !date.value;
-    status.textContent = date.value ? "Relevamientos del " + date.value.split("-").reverse().join("/") + "." : "Todos los relevamientos.";
-    if (sellerFilter.value) status.textContent += " Vendedor: " + sellerFilter.selectedOptions[0].textContent + ".";
+    status.textContent = "";
+    status.hidden = true;
   }
 
-  // La fuente de datos debe proporcionar fecha (yyyy-MM-dd), vendedor y supervisor por registro.
+  // La fuente proporciona fecha (yyyy-MM-dd), hora (HH:mm si existe), vendedor y supervisor.
   window.terrenoDashboard = {
     getRecords: function () { return ready ? records.slice() : null; },
     setRecords: function (values) {
@@ -138,25 +148,30 @@
       records = values;
       populateSellers();
       ready = true;
-      date.disabled = false;
+      dateControl.setDisabled(false);
       sellerFilter.disabled = false;
+      shiftFilter.disabled = false;
       render();
       window.dispatchEvent(new CustomEvent("terrain-records-updated", { detail: records.slice() }));
     }
   };
   date.addEventListener("change", render);
   sellerFilter.addEventListener("change", render);
+  shiftFilter.addEventListener("change", render);
   clear.addEventListener("click", function () {
     date.value = "";
+    date.setCustomValidity("");
     render();
     date.focus();
   });
   window.addEventListener("terrain-load-state", function (event) {
     const state = event.detail;
     if (state.pending || state.error) {
+      status.hidden = false;
       status.textContent = state.error || "Cargando relevamientos de Externos...";
-      date.disabled = true;
+      dateControl.setDisabled(true);
       sellerFilter.disabled = true;
+      shiftFilter.disabled = true;
     }
   });
 })();

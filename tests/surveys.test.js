@@ -2,11 +2,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const source = fs.readFileSync(path.join(__dirname, "..", "Code.gs"), "utf8");
-let rows = [], reads = 0, released = 0, formats = [];
+let rows = [], reads = 0, released = 0, formats = [], maxColumns = 19;
 const sheet = {
   getSheetId: () => 0,
   getLastRow: () => rows.length,
+  getMaxColumns: () => maxColumns,
+  insertColumnsAfter(column, count) { assert.equal(column, maxColumns); maxColumns += count; },
   getRange(row, column, count = 1, width = 1) {
+    assert(column + width - 1 <= maxColumns, "Ranges must fit the sheet grid");
     return {
       setNumberFormat(format) { formats.push({ row, column, format }); },
       getDisplayValues: () => [rows[row - 1].slice(column - 1, column - 1 + width)],
@@ -37,6 +40,7 @@ const api = new Function(...Object.keys(services), source + `
 `)(...Object.values(services));
 const valid = {
   action: "registrarRelevamiento", sessionToken: "terrain", vendedor: "Vendedor falsificado",
+  supervisor: "Rojas",
   nombreApellido: "Cliente de prueba", empresaActual: "TIGO", tipoServicio: "Internet/TV",
   pagoMensual: "150000", contacto: "0981000000", direccion: "Dirección de prueba",
   ciudad: "Asunción", latitud: "-25.3", longitud: "-57.6",
@@ -46,17 +50,20 @@ function request(changes = {}) { return api.doPost({ parameter: { ...valid, ...c
 assert.equal(request().success, true);
 assert.equal(rows.length, 2, "First registration creates headers and one record");
 assert.equal(rows[1][1], "Vendedor autenticado", "Seller is taken from the server session");
+assert.equal(rows[0].at(-1), "SUPERVISOR");
+assert.equal(rows[1].at(-1), "Rojas Gayoso Jorge", "The full supervisor name is stored");
 assert.equal(rows[1][5], 150000);
 assert.equal(rows[1][6], "'0981000000", "Phone retains leading zero as literal text");
 assert.equal(rows[1][8], 4);
 assert.equal(rows[1][9], "'=NO_EJECUTAR()", "Observations cannot execute formulas");
 assert.equal(formats[0].column, 7);
-assert.equal(request({ sessionToken: "supervisor", vendedor: "Vendedor elegido", tipoServicio: "Linea Movil", empresaActual: "Otros", contacto: "+595981000000", pagoMensual: "0" }).success, true);
+assert.equal(request({ sessionToken: "supervisor", vendedor: "Vendedor elegido", supervisor: "Carlos", tipoServicio: "Linea Movil", empresaActual: "Otros", contacto: "+595981000000", pagoMensual: "0" }).success, true);
 assert.equal(rows[2][1], "Vendedor elegido", "Supervisor saves the selected external seller");
+assert.equal(rows[2].at(-1), "Caceres Riveros Carlos Ruben");
 assert.equal(request({ sessionToken: "supervisor", vendedor: "" }).success, false, "Supervisor must select a seller");
 assert.equal(request({ sessionToken: "supervisor", vendedor: "Inventado" }).success, false, "Supervisor cannot submit an unknown seller");
 assert.equal(request({ tipoServicio: "Internet/TV\nLinea Movil" }).success, true);
-assert.equal(rows[3][4], "intenet,linea movil", "Both selected services are saved comma-separated in the same cell");
+assert.equal(rows[3][4], "Internet/Tv, Linea Movil", "Both services use the requested text in the same cell");
 assert.equal(request({ estadoPago: "Sin informar", pagoMensual: "" }).success, true);
 assert.equal(rows[4][5], "Sin informar", "Unknown payment is saved explicitly without inventing an amount");
 assert.equal(request({ estadoPago: "Sin informar", pagoMensual: "150000" }).success, true);
@@ -64,11 +71,11 @@ assert.equal(rows[5][5], "Sin informar", "Unknown payment ignores stale amounts"
 assert.equal(request({ estadoPago: "Sabe plan", pagoMensual: "180000" }).success, true);
 assert.equal(rows[6][5], 180000, "Known payment is saved as a number");
 for (const changes of [
-  { nombreApellido: " " }, { empresaActual: "Inventada" }, { tipoServicio: "Otro" },
+  { supervisor: "" }, { supervisor: "Inventado" }, { nombreApellido: " " }, { empresaActual: "Inventada" }, { tipoServicio: "Otro" },
   { tipoServicio: "" }, { tipoServicio: "Internet/TV\nOtro" }, { tipoServicio: "Internet/TV\nInternet/TV" },
   { pagoMensual: "" }, { pagoMensual: "-1" }, { pagoMensual: "Infinity" }, { pagoMensual: "1.5" },
   { estadoPago: "Desconocido" }, { estadoPago: "Sabe plan", pagoMensual: "" },
-  { contacto: "abcdefg" }, { contacto: "1-----" },
+  { contacto: "" }, { contacto: "abcdefg" }, { contacto: "1-----" },
   { ciudad: "Otra" }, { latitud: "" }, { longitud: "" }, { latitud: "91" }, { longitud: "-181" },
   { latitud: "NaN" }, { longitud: "Infinity" },
   { interesCliente: "" }, { interesCliente: "0" }, { interesCliente: "6" }
@@ -93,17 +100,21 @@ for (const changes of [
 ]) assert.equal(request({ poseeDeudaClaro: "Si", ciDeuda: "123456", montoDeuda: "1000", ...changes }).success, false);
 assert.equal(request({ poseeDeudaClaro: "No", ciDeuda: "123456", montoDeuda: "1000" }).success, true);
 assert.deepEqual(rows.at(-1).slice(10, 13), ["No", "", ""], "No debt discards stale CI and amount");
-assert.equal(request({ direccion: "", contacto: "", ciudad: "Capiatá", latitud: "0", longitud: "0" }).success, true);
-assert.deepEqual(rows.at(-1).slice(6, 8), ["", ""], "Contact and address are optional");
+assert.equal(request({ direccion: "", contacto: "0981-123456", ciudad: "Capiatá", latitud: "0", longitud: "0" }).success, true);
+assert.deepEqual(rows.at(-1).slice(6, 8), ["'0981-123456", ""], "Hyphenated phones are stored as text and the address remains optional");
 assert.deepEqual(rows.at(-1).slice(13, 16), ["Capiatá", 0, 0], "Zero is a valid coordinate");
 assert.equal(request({ ciudad: "Fernando de la Mora" }).success, true);
 rows[0] = rows[0].slice(0, 10);
+rows[1] = rows[1].slice(0, 19);
+maxColumns = 19;
+const historicalRow = rows[1].slice();
 assert.equal(request().success, true, "Legacy headers gain debt columns without moving existing data");
-assert.deepEqual(rows[0].slice(10), ["POSEE DEUDA EN CLARO", "CI DEUDA", "MONTO DEUDA", "CIUDAD", "LATITUD", "LONGITUD", "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"]);
+assert.deepEqual(rows[0].slice(10), ["POSEE DEUDA EN CLARO", "CI DEUDA", "MONTO DEUDA", "CIUDAD", "LATITUD", "LONGITUD", "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS", "SUPERVISOR"]);
+assert.deepEqual(rows[1], historicalRow, "Adding the supervisor column does not change saved records");
 assert.equal(request({ coordenadas: "6G8J+R9 Asunción", latitud: "", longitud: "", altura: "123", calleTransversal: "Secundaria" }).success, true);
-assert.deepEqual(rows.at(-1).slice(14), ["", "", "123", "Secundaria", "6G8J+R9 Asunción"], "Plus Codes and new address fields survive saving");
+assert.deepEqual(rows.at(-1).slice(14, 19), ["", "", "123", "Secundaria", "6G8J+R9 Asunción"], "Plus Codes and new address fields survive saving");
 assert.equal(request({ coordenadas: "8FVC9G8F+6X", altura: "0" }).success, true);
-assert.equal(rows.at(-1).at(-1), "8FVC9G8F+6X");
+assert.equal(rows.at(-1)[18], "8FVC9G8F+6X");
 assert.equal(request({ coordenadas: "https://www.google.com/maps/@-25.3,-57.6,16z" }).success, true);
 assert.deepEqual(rows.at(-1).slice(14, 16), [-25.3, -57.6]);
 for (const coordenadas of ["6G8J+R9", "91, -57.6", "texto"]) assert.equal(request({ coordenadas }).success, false);
@@ -120,4 +131,6 @@ assert.equal(rows.at(-1)[5], "Desconoce", "Unknown payment ignores stale amounts
 assert.deepEqual(rows.at(-1).slice(10, 13), ["Sin datos obtenidos", "", ""], "Unknown debt ignores stale details");
 assert.equal(request({ sessionToken: "full" }).success, true);
 assert.equal(rows.at(-1)[1], "Vendedor Full", "Full surveys use the seller name from the session");
+assert.equal(request({ tipoServicio: "Linea Movil\nInternet/TV" }).success, true);
+assert.equal(rows.at(-1)[4], "Internet/Tv, Linea Movil", "The saved order does not depend on the input order");
 console.log("Survey registration, validation and authorization checks passed.");

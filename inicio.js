@@ -3,17 +3,19 @@
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.body.classList.contains("supervisor-home")) return;
     const dateFilter = document.getElementById("home-date");
+    const dateControl = bindDashboardDate(dateFilter);
     const clearDate = document.getElementById("home-clear-date");
     function changeDate() {
       clearDate.hidden = !dateFilter.value;
-      document.getElementById("home-date-status").textContent = dateFilter.value
-        ? "Fecha de relevamiento: " + dateFilter.value.split("-").reverse().join("/")
+      document.getElementById("home-date-status").textContent = dateControl.read()
+        ? "Fecha de relevamiento: " + dateFilter.value
         : "Mostrando todas las fechas.";
       window.dispatchEvent(new CustomEvent("home-date-changed"));
     }
     dateFilter.addEventListener("change", changeDate);
     clearDate.addEventListener("click", function () {
       dateFilter.value = "";
+      dateFilter.setCustomValidity("");
       changeDate();
     });
     const status = document.getElementById("home-buildings-chart-status");
@@ -49,8 +51,9 @@
     }
 
     function render(records) {
+      const selectedDate = dateControl.read();
       records = records.filter(function (record) {
-        return !dateFilter.value || record.fechaRelevamiento === dateFilter.value;
+        return !selectedDate || record.fechaRelevamiento === selectedDate;
       });
       renderConnected(records);
       const months = new Map();

@@ -11,6 +11,8 @@
     const list = document.getElementById("dashboard-building-list");
     const retry = document.getElementById("dashboard-building-retry");
     const dateFilter = document.getElementById("dashboard-building-date");
+    const dateControl = dateFilter ? bindDashboardDate(dateFilter) : null;
+    const shiftFilter = document.getElementById("dashboard-building-shift");
     const clearDate = document.getElementById("dashboard-building-clear-date");
     const dateStatus = document.getElementById("dashboard-building-date-status");
     const sellerFilter = document.getElementById("dashboard-building-seller");
@@ -56,11 +58,15 @@
     }
 
     function updateTotal() {
-      const selectedDate = dateFilter.value;
+      const selectedDate = dateControl.read();
+      const selectedShift = shiftFilter.value;
+      dateFilter.dataset.filterActive = String(Boolean(selectedDate));
+      shiftFilter.dataset.filterActive = String(Boolean(selectedShift));
       const sellers = sellerBuildings();
-      const selectedBuildings = selectedDate
-        ? sellers.filter(function (building) { return building.fechaRelevamiento === selectedDate; })
-        : sellers;
+      const selectedBuildings = sellers.filter(function (building) {
+        return (!selectedDate || building.fechaRelevamiento === selectedDate) &&
+          window.relevamientoEnTurno(building.horaRelevamiento, selectedShift);
+      });
       document.getElementById("dashboard-building-total").textContent = selectedBuildings.length;
       document.getElementById("dashboard-building-today").textContent = sellers.filter(function (building) { return building.visitaHoy; }).length;
       [
@@ -74,10 +80,7 @@
         }).length : "-";
         element.title = available ? "" : "Actualizá el servicio de datos para consultar este contador.";
       });
-      document.getElementById("dashboard-building-total-label").textContent = selectedDate
-        ? "Edificios relevados el " + selectedDate.split("-").reverse().join("/")
-        : "Cantidad de Edificios relevados";
-      clearDate.hidden = !selectedDate;
+      clearDate.hidden = !dateFilter.value;
       renderTable(selectedBuildings);
     }
 
@@ -170,7 +173,8 @@
       else if (window.pageLoader) window.pageLoader.showSearch("Cargando edificios...");
       retry.hidden = true;
       if (search) search.disabled = true;
-      if (dateFilter) dateFilter.disabled = true;
+      if (dateControl) dateControl.setDisabled(true);
+      if (shiftFilter) shiftFilter.disabled = true;
       if (sellerFilter) sellerFilter.disabled = true;
       status.dataset.error = "false";
       status.dataset.busy = "true";
@@ -229,9 +233,15 @@
           const datesAvailable = buildings.every(function (building) {
             return typeof building.fechaRelevamiento === "string";
           });
-          dateFilter.disabled = !datesAvailable;
-          dateStatus.hidden = datesAvailable;
-          dateStatus.textContent = datesAvailable ? "" : "El filtro por fecha no está disponible.";
+          dateControl.setDisabled(!datesAvailable);
+          const shiftsAvailable = buildings.every(function (building) {
+            return typeof building.horaRelevamiento === "string";
+          });
+          shiftFilter.disabled = !shiftsAvailable;
+          if (!shiftsAvailable) shiftFilter.value = "";
+          dateStatus.hidden = datesAvailable && shiftsAvailable;
+          dateStatus.textContent = !datesAvailable ? "El filtro por fecha no está disponible."
+            : !shiftsAvailable ? "Actualizá el servicio de datos para filtrar por turno." : "";
           updateTotal();
         }
         if (search) search.disabled = false;
@@ -254,8 +264,10 @@
       render();
     });
     if (dateFilter) dateFilter.addEventListener("change", updateTotal);
+    if (shiftFilter) shiftFilter.addEventListener("change", updateTotal);
     if (clearDate) clearDate.addEventListener("click", function () {
       dateFilter.value = "";
+      dateFilter.setCustomValidity("");
       updateTotal();
       dateFilter.focus();
     });

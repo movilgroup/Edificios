@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261204-apps-script"></script>
+  <script src="auth.js?v=20261205-apps-script-telefono"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Edificio Nuevo</title>
@@ -764,7 +764,12 @@
           <span id="sellers-spinner" class="sellers-spinner" aria-hidden="true" hidden></span>
           <p id="sellers-status" role="status" aria-live="polite"></p>
         </div>
-        <button id="retry-sellers" type="button" hidden>Reintentar cargar vendedores</button>
+        <button id="retry-sellers" type="button" hidden>Reintentar cargar opciones</button>
+
+        <label for="supervisor"><span>Supervisor <span class="required-marker" aria-hidden="true">*</span></span></label>
+        <select id="supervisor" name="supervisor" aria-describedby="sellers-status" required disabled>
+          <option value="">Cargando supervisores...</option>
+        </select>
 
         <label for="nombre-edificio"><span>Nombre Edificio <span class="required-marker" aria-hidden="true">*</span></span></label>
         <input id="nombre-edificio" name="nombreEdificio" type="text" required>
@@ -924,7 +929,7 @@
 
         <label for="edit-fecha-proxima-visita">Fecha de próxima visita</label>
         <div class="visit-date-field">
-          <input id="edit-fecha-proxima-visita" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off">
+          <input id="edit-fecha-proxima-visita" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off">
           <button id="edit-visit-calendar" type="button" aria-label="Seleccionar fecha de próxima visita">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <rect x="3" y="5" width="18" height="16" rx="2"></rect>
@@ -1053,7 +1058,7 @@
       const valid = Boolean(match) && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate;
       editVisitDatePicker.value = valid ? isoDate : "";
       const time = editHoraProximaVisita.value;
-      editFechaProximaVisita.setCustomValidity((text || time) && !valid ? "Ingresá una fecha válida en formato dd/mm/aaaa." : "");
+      editFechaProximaVisita.setCustomValidity((text || time) && !valid ? "Ingresá una fecha válida en formato dd/mm/yyyy." : "");
       editHoraProximaVisita.required = valid && isoDate !== originalVisitDate;
       editProximaVisita.value = valid ? isoDate + (time ? "T" + time : "") : "";
     }
@@ -1237,7 +1242,7 @@
       [
         { name: "administrador", label: "Nombre y Apellido", type: "text" },
         { name: "cargo", label: "Cargo", type: "select" },
-        { name: "telefono", label: "Telefono", type: "tel" },
+        { name: "telefono", label: "Teléfono", type: "tel" },
         { name: "correo", label: "Correo", type: "email" }
       ].forEach(function (field) {
         const id = "contact-" + index + "-" + field.name;
@@ -1265,9 +1270,11 @@
           input.type = field.type;
           if (field.name === "telefono") {
             input.autocomplete = "tel";
-            input.inputMode = "tel";
-            input.pattern = "[+0-9\\s\\(\\)\\.\\-]*";
-            input.title = "Ingresá un número de teléfono.";
+            input.inputMode = "numeric";
+            input.placeholder = "09XX-XXXXXX";
+            input.pattern = "(?=(?:[^0-9]*[0-9]){6})\\+?[0-9][0-9\\(\\) .\\-]{5,24}";
+            input.title = "Ingresá un teléfono válido, por ejemplo 0981-123456.";
+            input.required = index === 1;
           } else if (field.name === "correo") {
             input.autocomplete = "email";
           }
@@ -1401,7 +1408,7 @@
       heading.append(name, address);
       summary.append(heading);
       const sections = [
-        ["Datos generales", [["Vendedor", "vendedor"], ["Tipo de Proyecto", "tipoProyecto"], ["Calle transversal", "calleTransversal"], ["Coordenadas", "coordenadas"], ["Torres", "torres"], ["Pisos", "pisos"], ["Deptos", "deptos"]]],
+        ["Datos generales", [["Vendedor", "vendedor"], ["Supervisor", "supervisor"], ["Tipo de Proyecto", "tipoProyecto"], ["Calle transversal", "calleTransversal"], ["Coordenadas", "coordenadas"], ["Torres", "torres"], ["Pisos", "pisos"], ["Deptos", "deptos"]]],
         ["Contactos", [["Nombre y Apellido", "administrador"], ["Cargo", "cargo"], ["Telefono", "telefono"], ["Correo", "correo"]]],
         ["Competencia", [["¿Presencia de la competencia?", "presenciaCompetencia"], ["Empresa", "empresa"], ["Promoción de la competencia", "promocionCompetencia"]]],
         ["Observaciones", [["Venta fuera de zona", "ventaFueraZona"], ["Detalle", "observaciones"]]]
@@ -1507,9 +1514,11 @@
     const promotionSelect = document.getElementById("promocion-competencia");
     const projectTypeSelect = document.getElementById("tipo-proyecto");
     let sellerSelect = document.getElementById("vendedor");
+    const supervisorSelect = document.getElementById("supervisor");
     const sellerSession = edificioAuth.session();
     const assignedSeller = !edificioAuth.hasRole("Supervisor") &&
       !new URLSearchParams(window.location.search).get("editar");
+    const assignedSupervisor = assignedSeller && String(sellerSession?.rol || "").trim().toLowerCase() === "edificios";
     if (assignedSeller) {
       const sellerInput = document.createElement("input");
       sellerInput.type = "text";
@@ -1520,6 +1529,10 @@
       sellerInput.defaultValue = String(sellerSession.nombre || sellerSession.usuario || "").trim();
       sellerSelect.replaceWith(sellerInput);
       sellerSelect = sellerInput;
+    }
+    if (assignedSupervisor) {
+      supervisorSelect.replaceChildren(new Option("Edificios", "Edificios", true, true));
+      supervisorSelect.disabled = false;
     }
     const sellersFrame = document.querySelector('iframe[name="sellers-frame"]');
     const sellersStatus = document.getElementById("sellers-status");
@@ -1534,16 +1547,20 @@
       sellersLoading = false;
       sellersReady = false;
       sellersSpinner.hidden = true;
-      sellerSelect.setAttribute("aria-busy", "false");
-      sellerSelect.disabled = true;
-      sellerSelect.replaceChildren(new Option("Vendedores no disponibles", ""));
+      if (!assignedSeller) {
+        sellerSelect.setAttribute("aria-busy", "false");
+        sellerSelect.disabled = true;
+        sellerSelect.replaceChildren(new Option("Vendedores no disponibles", ""));
+      }
+      supervisorSelect.disabled = true;
+      supervisorSelect.replaceChildren(new Option("Supervisores no disponibles", ""));
       sellersStatus.textContent = message;
       retrySellersButton.hidden = false;
       updateSellerStyle();
     }
 
     function loadSellers() {
-      if (assignedSeller) {
+      if (assignedSupervisor) {
         sellersReady = true;
         sellersSpinner.hidden = true;
         sellersStatus.textContent = "";
@@ -1551,19 +1568,23 @@
         updateSellerStyle();
         return;
       }
-      window.pageLoader.showSaving("Cargando vendedores");
+      window.pageLoader.showSaving("Cargando opciones");
       window.clearTimeout(sellersResponseTimeout);
       sellersReady = false;
       sellersLoading = true;
       sellersSpinner.hidden = false;
-      sellerSelect.setAttribute("aria-busy", "true");
-      sellerSelect.disabled = true;
-      sellerSelect.replaceChildren(new Option("Cargando vendedores...", ""));
-      sellersStatus.textContent = "Cargando vendedores desde la planilla...";
+      if (!assignedSeller) {
+        sellerSelect.setAttribute("aria-busy", "true");
+        sellerSelect.disabled = true;
+        sellerSelect.replaceChildren(new Option("Cargando vendedores...", ""));
+      }
+      supervisorSelect.disabled = true;
+      supervisorSelect.replaceChildren(new Option("Cargando supervisores...", ""));
+      sellersStatus.textContent = "Cargando opciones desde la planilla...";
       retrySellersButton.hidden = true;
       updateSellerStyle();
       sellersResponseTimeout = window.setTimeout(function () {
-        showSellersError("No llegó respuesta al cargar los vendedores. Intentá nuevamente.");
+        showSellersError("No llegó respuesta al cargar las opciones. Intentá nuevamente.");
       }, 20000);
       const sellersRequest = document.createElement("form");
       sellersRequest.action = GOOGLE_APPS_SCRIPT_URL;
@@ -1575,7 +1596,10 @@
       const sellersRole = document.createElement("input");
       sellersRole.name = "rolVendedor";
       sellersRole.value = "Edificios";
-      sellersRequest.append(sellersAction, sellersRole);
+      const formOptions = document.createElement("input");
+      formOptions.name = "opcionesEdificioNuevo";
+      formOptions.value = assignedSeller ? "supervisores" : "todos";
+      sellersRequest.append(sellersAction, sellersRole, formOptions);
       document.body.appendChild(sellersRequest);
       if (edificioAuth.authorizeForm(sellersRequest)) sellersRequest.submit();
       sellersRequest.remove();
@@ -1585,10 +1609,12 @@
 
     function updateSellerStyle() {
       sellerSelect.classList.toggle("has-selection", Boolean(sellerSelect.value));
+      supervisorSelect.classList.toggle("has-selection", Boolean(supervisorSelect.value));
       projectTypeSelect.classList.toggle("has-selection", Boolean(projectTypeSelect.value));
     }
 
     sellerSelect.addEventListener("change", updateSellerStyle);
+    supervisorSelect.addEventListener("change", updateSellerStyle);
     projectTypeSelect.addEventListener("change", updateSellerStyle);
     updateSellerStyle();
 
@@ -1621,7 +1647,7 @@
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       if (!isEditMode && !sellersReady) {
-        sellersStatus.textContent = "Esperá a que carguen los vendedores o reintentá la carga.";
+        sellersStatus.textContent = "Esperá a que carguen las opciones o reintentá la carga.";
         return;
       }
       validateCoordinates();
@@ -1700,21 +1726,30 @@
               return typeof seller === "string" && seller.trim();
             }).map(function (seller) { return seller.trim(); })))
           : [];
-        if (!data || data.type !== "edificio-sellers" || !data.success || !sellers.length) {
+        if (!data || data.type !== "edificio-sellers" || !data.success || (!assignedSeller && !sellers.length)) {
           showSellersError(data && typeof data.message === "string"
-            ? data.message : "No se pudieron cargar los vendedores. Intentá nuevamente.");
+            ? data.message : "No se pudieron cargar las opciones. Intentá nuevamente.");
           return;
         }
         if (!data.record || data.record.rolVendedor !== "Edificios") {
           showSellersError("No se pudo validar el rol de los vendedores. Intentá nuevamente.");
           return;
         }
-        sellerSelect.replaceChildren(new Option("Seleccionar vendedor", ""));
-        sellers.forEach(function (seller) {
-          sellerSelect.append(new Option(seller, seller));
-        });
-        sellerSelect.disabled = false;
-        if (draftSeller) sellerSelect.value = draftSeller;
+        const supervisors = data.record.supervisores;
+        if (!Array.isArray(supervisors) || !supervisors.includes("Edificios")) {
+          showSellersError("No se pudieron cargar los supervisores. Revisá que el servicio esté actualizado.");
+          return;
+        }
+        if (!assignedSeller) {
+          sellerSelect.replaceChildren(new Option("Seleccionar vendedor", ""));
+          sellers.forEach(function (seller) { sellerSelect.append(new Option(seller, seller)); });
+          sellerSelect.disabled = false;
+          if (sellers.includes(draftSeller)) sellerSelect.value = draftSeller;
+        }
+        supervisorSelect.replaceChildren(new Option("Seleccionar supervisor", ""));
+        supervisors.forEach(function (supervisor) { supervisorSelect.append(new Option(supervisor, supervisor)); });
+        supervisorSelect.disabled = false;
+        if (supervisors.includes(draftSupervisor)) supervisorSelect.value = draftSupervisor;
         sellersLoading = false;
         sellersReady = true;
         window.pageLoader.hideSaving();
@@ -1788,10 +1823,12 @@
     let draftReady = !editBuildingId;
     let draftDirty = false;
     let draftSeller = "";
+    let draftSupervisor = "";
 
     function clearDraft() {
       draftDirty = false;
       draftSeller = "";
+      draftSupervisor = "";
       try { localStorage.removeItem(draftKey); } catch (error) { console.error(error); }
     }
 
@@ -1804,6 +1841,7 @@
         fields[field.name] = field.value;
       });
       if (!editBuildingId && !sellersReady && draftSeller) fields.vendedor = draftSeller;
+      if (!editBuildingId && !sellersReady && draftSupervisor) fields.supervisor = draftSupervisor;
       const contacts = Array.from(contactsContainer.querySelectorAll(".contact-card")).map(function (card) {
         const contact = {};
         card.querySelectorAll("[data-contact-field]").forEach(function (field) {
@@ -1822,10 +1860,11 @@
         const draft = JSON.parse(localStorage.getItem(draftKey) || "null");
         if (!draft || !draft.fields || !Array.isArray(draft.contacts)) return;
         form.querySelectorAll('input[name]:not([type="hidden"]), select[name], textarea[name]').forEach(function (field) {
-          if (assignedSeller && field.name === "vendedor") return;
+          if ((assignedSeller && field.name === "vendedor") || (assignedSupervisor && field.name === "supervisor")) return;
           if (typeof draft.fields[field.name] === "string") field.value = draft.fields[field.name];
         });
         draftSeller = typeof draft.fields.vendedor === "string" ? draft.fields.vendedor : "";
+        draftSupervisor = typeof draft.fields.supervisor === "string" ? draft.fields.supervisor : "";
         outOfZone.checked = draft.ventaFueraZona === true;
         syncOutOfZone();
         contactsContainer.replaceChildren();
@@ -1936,7 +1975,7 @@
       window.addEventListener("pageshow", function (event) {
         if (event.persisted) {
           if (sellersLoading) {
-            window.pageLoader.showSaving("Cargando vendedores");
+            window.pageLoader.showSaving("Cargando opciones");
             return;
           }
           savingActive = false;

@@ -51,7 +51,7 @@
     const longitude = match ? Number(match[2]) : NaN;
     const valid = Number.isFinite(latitude) && Number.isFinite(longitude) &&
       latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
-    coordinatesInput.setCustomValidity(!value || valid || plusCode ? "" : "Pegá latitud, longitud o un Plus Code válido. Los códigos cortos deben incluir la localidad.");
+    coordinatesInput.setCustomValidity(!value || valid || plusCode ? "" : "Pegá latitud, longitud o un Plus Code válido.");
     latitudeInput.value = valid ? String(latitude) : "";
     longitudeInput.value = valid ? String(longitude) : "";
     return plusCode || (valid ? latitude + "," + longitude : "");

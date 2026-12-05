@@ -14,8 +14,9 @@
     const colors = ["#b93639", "#f25558", "#e58b4b", "#d3b454", "#5ba1a6", "#8581b8", "#b96c93", "#7ba46b"];
 
     function render(records) {
-      if (Array.isArray(records) && dateFilter.value) {
-        records = records.filter(function (record) { return record.fecha === dateFilter.value; });
+      const selectedDate = readDisplayDate(dateFilter.value);
+      if (Array.isArray(records) && selectedDate) {
+        records = records.filter(function (record) { return record.fecha === selectedDate; });
       }
       bars.replaceChildren();
       legend.replaceChildren();

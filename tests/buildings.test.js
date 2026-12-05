@@ -27,7 +27,11 @@ function runBuildingDashboardTests(source) {
   const services = {
     SpreadsheetApp: { openById: () => ({ getSheets: () => [sheet], getSpreadsheetTimeZone: () => timeZone }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock() {} }) },
-    Utilities: { formatDate: date => isoLocal(date) },
+    Utilities: { formatDate(date, zone, format) {
+      return format === "HH:mm"
+        ? new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(date)
+        : isoLocal(date);
+    } },
     HtmlService: { XFrameOptionsMode: { ALLOWALL: 1 }, createHtmlOutput: html => ({ html, setXFrameOptionsMode() { return this; } }) },
     console: { error() {} }
   };
@@ -57,6 +61,8 @@ function runBuildingDashboardTests(source) {
   const listed = request({});
   assert(listed.results[0].vendedor === "Vendedor de prueba" && listed.results[1].vendedor === "", "Listing exposes seller names and preserves unassigned buildings");
   assert(listed.results[0].supervisor === "Supervisor de prueba" && listed.results[1].supervisor === "", "Listing joins seller supervisors without assigning unknown sellers");
+  records[0][headers.indexOf("SUPERVISOR")] = "Edificios";
+  assert(request({}).results[0].supervisor === "Edificios", "The supervisor saved on the building takes precedence over the seller's current assignment");
   assert(listed.results[0].puntoBonificado === "Si" && listed.results[0].cableado === "No", "Listing exposes bonus status separately from connection status");
   assert(listed.results[1].puntoBonificado === "No" && listed.results[1].cableado === "Si", "Connected buildings need not be bonus points");
   assert(listed.results[2].puntoBonificado === "" && listed.results[2].cableado === "", "Missing tracking values remain empty rather than affirmative");
@@ -65,6 +71,7 @@ function runBuildingDashboardTests(source) {
   assert(listed.results.filter(building => building.visitaHoy).length === 2, "Native dates and localized text dates are both counted");
   assert(listed.results[0].fechaRelevamiento === isoLocal(new Date(today + "T01:00:00Z")), "Survey timestamps use the spreadsheet time zone at day boundaries");
   assert(listed.results[1].fechaRelevamiento === today && listed.results[2].fechaRelevamiento === "", "Survey dates support localized text and missing dates");
+  assert(listed.results.map(building => building.horaRelevamiento).join() === "22:00,10:12,", "Survey hours use the spreadsheet time zone and support historical text and missing values");
   assert(listed.results.filter(building => building.fechaRelevamiento === today).length === 1, "Daily survey counts exclude other dates, missing dates and rows without an ID");
   assert(api.createUniqueId({getLastRow: () => 4, getRange(row, column) {
     assert(column === headers.indexOf("ID") + 1, "ID generation reads the ID column when later columns exist");
