@@ -48,7 +48,7 @@ for (const method of ["doPost", "doGet"]) {
   assert.equal(reads.length, before, "Unauthorized requests never access either spreadsheet");
   const result = request("admin");
   assert.equal(result.type, "terrain-list");
-  assert.deepEqual(reads.slice(before), [surveyId], "The Externos module still reads only Relevamientos");
+  assert.deepEqual(reads.slice(before), [surveyId], "A request without the Desembarco flag reads only Relevamientos");
   assert.equal(result.record.incluyeDesembarco, false);
   assert.deepEqual(result.results, [
     {tipo: "relevamientos", fecha: "2026-11-30", hora: "09:00", vendedor: "Pérez, Ana", supervisor: "Brito Pozo Yadira"},
@@ -92,6 +92,8 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
   function get(id) { if (!nodes.has(id)) nodes.set(id, Object.assign(element(), { id })); return nodes.get(id); }
   get("home-terrain-surveys").checked = true;
   get("home-terrain-commercial").checked = false;
+  get("terrain-surveys").checked = true;
+  get("terrain-commercial").checked = false;
   const dispatch = event => { for (const handler of [...(events.get(event.type) || [])]) handler(event); };
   const context = vm.createContext({Intl, console,
     CustomEvent: function (type, options) { this.type = type; this.detail = options.detail; },
@@ -104,15 +106,15 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
       setTimeout(handler) { timers.set(++sequence, handler); return sequence; }, clearTimeout(id) { timers.delete(id); }
     }
   });
-  for (const file of ["turnos.js", "fecha-busqueda.js", "terreno.js", "inicio-terreno.js", "terreno-datos.js"]) vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context);
+  for (const file of ["turnos.js", "fecha-busqueda.js", "terreno-fuentes.js", "terreno.js", "inicio-terreno.js", "terreno-datos.js"]) vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context);
   ready.forEach(handler => handler());
   if (["external", "buildings-menu"].includes(mode)) { assert.equal(requests.length, 0); continue; }
   assert.equal(requests.length, 1, "Home and panel share one request");
   assert.equal(requests[0].children[0].value, "listarRelevamientos");
-  assert.equal(requests[0].children.find(field => field.name === "incluirDesembarco")?.value,
-    mode === "supervisor-home" ? "1" : undefined);
+  assert.equal(requests[0].children.find(field => field.name === "incluirDesembarco")?.value, "1",
+    "Both dashboards request Desembarco in the shared list");
   const respond = (data, trusted = true) => dispatch({type: "message", data, trusted});
-  const result = {type: "terrain-list", success: true, record: {incluyeDesembarco: mode === "supervisor-home"},
+  const result = {type: "terrain-list", success: true, record: {incluyeDesembarco: true},
     results: [{tipo: "relevamientos", fecha: "2026-11-30", vendedor: "Ana", supervisor: "Rojas"}]};
   respond(result, false);
   assert.equal(context.window.terrenoDashboard.getRecords(), null);
@@ -231,6 +233,43 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
     assert.equal(get("terrain-date").dataset.filterActive, "false");
     select(get("terrain-seller"), "");
     assert.equal(get("terrain-seller").dataset.filterActive, "false");
+
+    context.window.terrenoDashboard.setRecords([
+      {tipo: "relevamientos", fecha: "2026-11-30", hora: "14:00", vendedor: "Ana", supervisor: "Rojas Gayoso Jorge"},
+      {tipo: "desembarco", fecha: "2026-11-30", hora: "14:00", vendedor: "  ANA  ", supervisor: "Rojas Gayoso Jorge"},
+      {tipo: "desembarco", fecha: "2026-11-30", hora: "15:00", vendedor: "Ana", supervisor: "Rojas Gayoso Jorge"},
+      {tipo: "desembarco", fecha: "2026-11-30", hora: "09:00", vendedor: "Bruno"},
+      {tipo: "desembarco", fecha: "2026-12-01", hora: "15:00", vendedor: ""}
+    ]);
+    const totalCommercial = get("terrain-commercial-total");
+    const activeCommercial = get("terrain-commercial-active-sellers");
+    const surveys = get("terrain-surveys");
+    const commercial = get("terrain-commercial");
+    const counts = () => get("terrain-chart-bars").children.map(row => [row.children[0].textContent, row.children[1].children[0].textContent]);
+    assert.equal(commercial.disabled, false);
+    assert.equal(totalCommercial.textContent, 4, "The Desembarco card counts all Desembarco rows before checkbox selection");
+    assert.equal(activeCommercial.textContent, 2, "Desembarco counts each named seller once");
+    assert.deepEqual(counts(), [["Ana", 1]], "Only Relevamientos is selected by default");
+    commercial.checked = true;
+    commercial.handlers.get("change")();
+    assert.deepEqual(counts(), [["Ana", 3], ["Bruno", 1], ["Sin vendedor", 1]]);
+    const combinedRow = get("terrain-sellers-body").children[0];
+    assert.equal(combinedRow.children[2].textContent, 3, "The table combines records with the same supervisor and seller");
+    assert.match(combinedRow.children[3].textContent, /60\s*%/);
+    surveys.checked = false;
+    surveys.handlers.get("change")();
+    assert.deepEqual(counts(), [["ANA", 2], ["Bruno", 1], ["Sin vendedor", 1]], "Desembarco can be shown on its own");
+    select(get("terrain-date"), "30/11/2026");
+    assert.equal(totalCommercial.textContent, 3);
+    select(shift, "afternoon");
+    assert.equal(totalCommercial.textContent, 2);
+    assert.equal(activeCommercial.textContent, 1);
+    select(get("terrain-seller"), "bruno");
+    assert.equal(totalCommercial.textContent, 0, "The Desembarco cards also follow the seller filter");
+    commercial.checked = false;
+    commercial.handlers.get("change")();
+    assert.deepEqual(counts(), [], "Unchecking both sources clears the chart");
+    assert.match(get("terrain-chart-empty").textContent, /Seleccioná Relevamientos o Desembarco/);
   }
   context.window.terrenoData.reload(); context.window.terrenoData.reload();
   assert.equal(requests.length, 2, "Concurrent retries cannot duplicate requests");
@@ -244,6 +283,7 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
     assert.equal(get("home-terrain-commercial").disabled, true, "An older Apps Script is not mistaken for an empty Desembarco sheet");
     assert.equal(get("home-terrain-source-status").hidden, false);
   }
+  if (mode === "terrain-menu") assert.equal(get("terrain-commercial-total").textContent, "—", "An older Apps Script cannot show a misleading zero");
   assert.equal(get("terrain-total").textContent, 0);
   assert.equal(get("terrain-seller").disabled, false);
   context.window.terrenoData.reload();

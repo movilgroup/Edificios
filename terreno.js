@@ -6,6 +6,7 @@
   const shiftFilter = document.getElementById("terrain-shift");
   const clear = document.getElementById("terrain-clear-date");
   const status = document.getElementById("terrain-status");
+  const sources = bindTerrainSources("terrain", render);
   let records = [];
   let ready = false;
 
@@ -52,7 +53,7 @@
     bars.replaceChildren();
     axis.replaceChildren();
     empty.hidden = groups.length > 0;
-    empty.textContent = "No hay relevamientos para mostrar en este período.";
+    empty.textContent = sources.hasSelection ? "No hay registros para mostrar en este período." : "Seleccioná Relevamientos o Desembarco.";
     axis.hidden = !groups.length;
     if (!groups.length) return;
     const step = Math.max(1, Math.ceil(groups[0].count / 3));
@@ -97,7 +98,7 @@
       const cell = document.createElement("td");
       cell.colSpan = 4;
       cell.className = "terrain-table-empty";
-      cell.textContent = "No hay relevamientos para los filtros seleccionados.";
+      cell.textContent = "No hay registros para los filtros seleccionados.";
       row.appendChild(cell);
       body.appendChild(row);
       return;
@@ -116,6 +117,12 @@
     });
   }
 
+  function renderCounters(filtered, totalId, sellersId) {
+    const sellers = new Set(filtered?.map(function (record) { return sellerName(record).toLocaleLowerCase("es"); }).filter(Boolean));
+    document.getElementById(totalId).textContent = filtered ? filtered.length : "—";
+    document.getElementById(sellersId).textContent = filtered ? sellers.size : "—";
+  }
+
   function render() {
     if (!ready) return;
     const selectedDate = dateControl.read();
@@ -128,19 +135,20 @@
         (!sellerFilter.value || sellerName(record).toLocaleLowerCase("es") === sellerFilter.value) &&
         window.relevamientoEnTurno(record.hora, shiftFilter.value);
     });
-    const sellers = new Set(filtered.map(function (record) {
-      return String(record.vendedor || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
-    }).filter(Boolean));
-    document.getElementById("terrain-total").textContent = filtered.length;
-    document.getElementById("terrain-active-sellers").textContent = sellers.size;
-    renderSellers(filtered);
-    renderChart(filtered);
+    const surveys = filtered.filter(function (record) { return record.tipo !== "desembarco"; });
+    const commercial = sources.commercialAvailable
+      ? filtered.filter(function (record) { return record.tipo === "desembarco"; }) : null;
+    renderCounters(surveys, "terrain-total", "terrain-active-sellers");
+    renderCounters(commercial, "terrain-commercial-total", "terrain-commercial-active-sellers");
+    const selected = filtered.filter(sources.includes);
+    renderSellers(selected);
+    renderChart(selected);
     clear.hidden = !date.value;
     status.textContent = "";
     status.hidden = true;
   }
 
-  // La fuente proporciona fecha (yyyy-MM-dd), hora (HH:mm si existe), vendedor y supervisor.
+  // La fuente proporciona tipo, fecha (yyyy-MM-dd), hora (HH:mm si existe), vendedor y supervisor.
   window.terrenoDashboard = {
     getRecords: function () { return ready ? records.slice() : null; },
     setRecords: function (values) {
@@ -168,7 +176,7 @@
     const state = event.detail;
     if (state.pending || state.error) {
       status.hidden = false;
-      status.textContent = state.error || "Cargando relevamientos de Externos...";
+      status.textContent = state.error || "Cargando registros de Externos...";
       dateControl.setDisabled(true);
       sellerFilter.disabled = true;
       shiftFilter.disabled = true;

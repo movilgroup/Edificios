@@ -3,9 +3,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.body.classList.contains("supervisor-home")) return;
     const dateFilter = document.getElementById("home-date");
-    const surveysFilter = document.getElementById("home-terrain-surveys");
-    const commercialFilter = document.getElementById("home-terrain-commercial");
-    const sourceStatus = document.getElementById("home-terrain-source-status");
+    const sources = bindTerrainSources("home-terrain", updateFilters);
     let loadState = {};
     const bars = document.getElementById("home-terrain-bars");
     const pie = document.getElementById("home-terrain-pie");
@@ -20,8 +18,7 @@
       const selectedDate = readDisplayDate(dateFilter.value);
       if (Array.isArray(records)) {
         records = records.filter(function (record) {
-          const selectedSource = record.tipo === "desembarco" ? commercialFilter.checked : surveysFilter.checked;
-          return selectedSource && (!selectedDate || record.fecha === selectedDate);
+          return sources.includes(record) && (!selectedDate || record.fecha === selectedDate);
         });
       }
       bars.replaceChildren();
@@ -31,7 +28,7 @@
       bars.hidden = !available;
       content.hidden = !available;
       if (!available) {
-        const message = !surveysFilter.checked && !commercialFilter.checked
+        const message = !sources.hasSelection
           ? "Seleccioná Relevamientos o Desembarco."
           : Array.isArray(records) ? "No hay registros para los filtros seleccionados." : "No hay datos de Externos disponibles.";
         barStatus.textContent = message;
@@ -103,16 +100,9 @@
       if (!loadState.pending && !loadState.error) render(window.terrenoDashboard.getRecords());
     }
     window.addEventListener("home-date-changed", updateFilters);
-    surveysFilter.addEventListener("change", updateFilters);
-    commercialFilter.addEventListener("change", updateFilters);
     window.addEventListener("terrain-load-state", function (event) {
       const state = event.detail;
       loadState = state;
-      commercialFilter.disabled = state.includesCommercial !== true;
-      const missingCommercial = state.includesCommercial === false && !state.pending && !state.error;
-      if (missingCommercial) commercialFilter.checked = false;
-      sourceStatus.hidden = !missingCommercial;
-      sourceStatus.textContent = missingCommercial ? "Actualizá el servicio de datos para consultar Desembarco." : "";
       if (state.pending || state.error) {
         barStatus.textContent = state.error || "Cargando registros de Externos...";
         pieStatus.textContent = "";

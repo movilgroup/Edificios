@@ -147,9 +147,12 @@
       #home-terrain-pie-legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; width: 100%; font-size: calc(13px - var(--desktop-font-reduction, 0px)); }
       #home-terrain-pie-legend li { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
       .home-terrain-status { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
-      .home-terrain-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 16px; text-align: left; }
-      .home-terrain-sources label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-      .home-terrain-sources input { width: 18px; height: 18px; margin: 0; accent-color: #d72d32; }
+      .terrain-source-header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+      #home-terrain-overview .terrain-source-header { margin-bottom: 16px; }
+      .terrain-source-header .home-group-title { margin: 0; }
+      .terrain-source-options { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 20px; text-align: left; }
+      .terrain-source-options label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+      .terrain-source-options input { width: 18px; height: 18px; margin: 0; accent-color: #d72d32; }
       #home-terrain-source-status { margin: 0 0 16px; text-align: left; }
     }
     @media (min-width: 0px) {
@@ -211,7 +214,8 @@
       .dashboard-calendar:disabled { opacity: .6; cursor: default; }
       :is(#home-date-filter, .dashboard-filters) .dashboard-native-date { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
       .terrain-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-      #terrain-counters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      #terrain-counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      #terrain-source-status { margin: 0; text-align: left; }
       .terrain-chart { min-width: 0; border: 1px solid #444; border-radius: 14px; background: #1b1b1b; padding: 22px; margin: 0; }
       #terrain-chart-title { margin: 0; font-size: calc(20px - var(--desktop-font-reduction, 0px)); text-transform: uppercase; }
       #terrain-chart-empty { color: #bbb; line-height: 1.5; margin: 0; }
@@ -243,7 +247,7 @@
     }
 
     @media (min-width: 1024px) {
-      #terrain-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #terrain-counters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .dashboard-filters { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr); align-items: end; gap: 12px; }
       .dashboard-date-controls { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; }
       .dashboard-date-controls label { grid-column: 1 / -1; }
@@ -393,7 +397,10 @@
       body.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
       .terrain-overview { gap: 0; }
       #terrain-counters { order: -1; margin-bottom: 16px; }
-      #terrain-chart-title { padding: 16px 12px 0; border: 1px solid #444; border-bottom: 0; border-radius: 14px 14px 0 0; background: #1b1b1b; font-size: 17px; line-height: 1.4; }
+      .terrain-overview .terrain-source-header { grid-template-columns: minmax(0, 1fr) minmax(min(120px, 55%), 1fr); padding: 8px 12px 0; border: 1px solid #444; border-bottom: 0; border-radius: 14px 14px 0 0; background: #1b1b1b; }
+      .terrain-overview .terrain-source-options label { font-size: 14px; }
+      #terrain-chart-title { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+      #terrain-source-status { padding: 8px 12px; }
       .terrain-chart { padding: 24px 12px 16px; border-top: 0; border-radius: 0 0 14px 14px; }
       #terrain-chart-bars li { grid-template-columns: 80px minmax(0, 1fr); gap: 8px; }
       #terrain-chart-axis { margin-left: 88px; }
@@ -532,10 +539,12 @@
     </div>
     </section>
     <section id="home-terrain-overview" class="home-group" aria-labelledby="home-terrain-title">
-      <h2 id="home-terrain-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Externos</h2>
-      <div class="home-terrain-sources" role="group" aria-label="Filtrar Externos por tipo de registro">
-        <label><input id="home-terrain-surveys" type="checkbox" checked>Relevamientos</label>
-        <label><input id="home-terrain-commercial" type="checkbox" aria-describedby="home-terrain-source-status" disabled>Desembarco</label>
+      <div class="terrain-source-header">
+        <h2 id="home-terrain-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Externos</h2>
+        <div class="terrain-source-options" role="group" aria-label="Filtrar Externos por tipo de registro">
+          <label><input id="home-terrain-surveys" type="checkbox" checked>Relevamientos</label>
+          <label><input id="home-terrain-commercial" type="checkbox" aria-describedby="home-terrain-source-status" disabled>Desembarco</label>
+        </div>
       </div>
       <p id="home-terrain-source-status" class="home-terrain-status" role="status" hidden></p>
       <div class="home-chart-grid">
@@ -642,21 +651,30 @@
         </div>
       </div>
       <section class="terrain-overview" aria-labelledby="terrain-chart-title">
-        <h2 id="terrain-chart-title">Relevamientos por vendedor</h2>
+        <div class="terrain-source-header">
+          <h2 id="terrain-chart-title">Relevamientos por vendedor</h2>
+          <div class="terrain-source-options" role="group" aria-label="Filtrar Externos por tipo de registro">
+            <label><input id="terrain-surveys" type="checkbox" checked>Relevamientos</label>
+            <label><input id="terrain-commercial" type="checkbox" aria-describedby="terrain-source-status" disabled>Desembarco</label>
+          </div>
+        </div>
+        <p id="terrain-source-status" class="home-terrain-status" role="status" hidden></p>
         <div id="terrain-counters" aria-live="polite">
           <div class="building-counter"><span>Total de relevamientos</span><strong id="terrain-total">—</strong></div>
           <div class="building-counter"><span>Total vendedores activos</span><strong id="terrain-active-sellers">—</strong></div>
+          <div class="building-counter"><span>Total de relevamientos en Desembarco</span><strong id="terrain-commercial-total">—</strong></div>
+          <div class="building-counter"><span>Vendedores activos en Desembarco</span><strong id="terrain-commercial-active-sellers">—</strong></div>
         </div>
         <div class="terrain-chart">
           <p id="terrain-chart-empty">No hay datos disponibles para mostrar el gráfico.</p>
-          <ul id="terrain-chart-bars" aria-label="Cantidad de relevamientos por vendedor"></ul>
+          <ul id="terrain-chart-bars" aria-label="Cantidad de registros por vendedor"></ul>
           <div id="terrain-chart-axis" aria-hidden="true" hidden></div>
         </div>
       </section>
       <div class="terrain-table-wrap">
-        <table id="terrain-sellers-table" aria-label="Relevamientos y participación por vendedor">
-          <thead><tr><th scope="col">Supervisor</th><th scope="col">Vendedor</th><th scope="col">Relevamientos</th><th scope="col">Participación</th></tr></thead>
-          <tbody id="terrain-sellers-body"><tr><td class="terrain-table-empty" colspan="4">No hay datos disponibles para mostrar los relevamientos por vendedor.</td></tr></tbody>
+        <table id="terrain-sellers-table" aria-label="Registros y participación por vendedor">
+          <thead><tr><th scope="col">Supervisor</th><th scope="col">Vendedor</th><th scope="col">Registros</th><th scope="col">Participación</th></tr></thead>
+          <tbody id="terrain-sellers-body"><tr><td class="terrain-table-empty" colspan="4">No hay registros disponibles para mostrar por vendedor.</td></tr></tbody>
         </table>
       </div>
       <p id="terrain-status" role="status">Cargando relevamientos de Externos...</p>
@@ -807,8 +825,9 @@
   <script src="fecha-busqueda.js?v=fecha-latinoamerica"></script>
   <script src="edificios.js?v=fecha-latinoamerica"></script>
   <script src="inicio.js?v=fecha-latinoamerica"></script>
-  <script src="terreno.js?v=fecha-latinoamerica"></script>
-  <script src="inicio-terreno.js?v=fuentes-externos"></script>
-  <script src="terreno-datos.js?v=fuentes-externos"></script>
+  <script src="terreno-fuentes.js"></script>
+  <script src="terreno.js?v=desembarco-externos"></script>
+  <script src="inicio-terreno.js?v=desembarco-externos"></script>
+  <script src="terreno-datos.js?v=desembarco-externos"></script>
 </body>
 </html>

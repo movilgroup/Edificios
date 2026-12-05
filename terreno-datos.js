@@ -1,9 +1,8 @@
 (function () {
   "use strict";
   document.addEventListener("DOMContentLoaded", function () {
-    const isHome = document.body.classList.contains("supervisor-home");
     if (!edificioAuth.hasRole("Supervisor") ||
-        !(isHome || document.body.classList.contains("terrain-menu"))) return;
+        !(document.body.classList.contains("supervisor-home") || document.body.classList.contains("terrain-menu"))) return;
     let pending = false;
     let sequence = 0;
     const retry = document.getElementById("terrain-retry");
@@ -26,13 +25,10 @@
       const action = document.createElement("input");
       action.name = "action";
       action.value = "listarRelevamientos";
-      form.appendChild(action);
-      if (isHome) {
-        const includeCommercial = document.createElement("input");
-        includeCommercial.name = "incluirDesembarco";
-        includeCommercial.value = "1";
-        form.appendChild(includeCommercial);
-      }
+      const includeCommercial = document.createElement("input");
+      includeCommercial.name = "incluirDesembarco";
+      includeCommercial.value = "1";
+      form.append(action, includeCommercial);
       document.body.append(frame, form);
       let timeout;
       function finish(error, includesCommercial) {
