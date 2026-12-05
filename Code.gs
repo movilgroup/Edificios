@@ -521,7 +521,6 @@ function listTerrainSurveys(parameters) {
       const supervisorColumn = headers.indexOf("SUPERVISOR");
       if (dateColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas FECHA y VENDEDOR.");
       if (sheet.getLastRow() > 1) {
-        const supervisors = readSellerSupervisors_();
         const timeZone = spreadsheet.getSpreadsheetTimeZone();
         sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues().forEach(function (row) {
           if (row.every(function (value) { return value === ""; })) return;
@@ -532,7 +531,7 @@ function listTerrainSurveys(parameters) {
             fecha: date,
             hora: date ? normalizeSheetTime_(timestamp, timeZone) : "",
             vendedor: seller,
-            supervisor: String(row[supervisorColumn] || "").trim() || supervisors.get(seller.toLocaleLowerCase("es")) || ""
+            supervisor: supervisorColumn < 0 ? "" : String(row[supervisorColumn] || "").trim()
           });
         });
       }

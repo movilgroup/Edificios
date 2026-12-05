@@ -16,7 +16,7 @@ const sheet = {
 };
 const api = new Function("SpreadsheetApp", "Utilities", "console", fs.readFileSync(path.join(root, "Code.gs"), "utf8") + `
   getAuthSession = token => ({admin: {rol: 'Supervisor'}, external: {rol: 'Externos'}, building: {rol: 'Edificios'}}[token] || null);
-  readSellerSupervisors_ = () => new Map([['pérez, ana', 'Rojas'], ['hora histórica', 'Carlos']]);
+  readSellerSupervisors_ = () => { throw new Error('The terrain dashboard must not read the seller directory'); };
   submitResponse = (success, message, type, results) => ({success, message, type, results});
   return {doPost, doGet};
 `)(
@@ -39,13 +39,16 @@ for (const method of ["doPost", "doGet"]) {
   assert.deepEqual(result.results, [
     {fecha: "2026-11-30", hora: "09:00", vendedor: "Pérez, Ana", supervisor: "Brito Pozo Yadira"},
     {fecha: "2026-11-29", hora: "", vendedor: "Histórico", supervisor: ""},
-    {fecha: "2026-11-30", hora: "08:05", vendedor: "Hora histórica", supervisor: "Carlos"}
+    {fecha: "2026-11-30", hora: "08:05", vendedor: "Hora histórica", supervisor: ""}
   ]);
   assert(!JSON.stringify(result).includes("0981000000"), "Dashboard does not expose client contact details");
   broken = true;
   assert.equal(request("admin").success, false, "Read errors are not reported as an empty success");
   broken = false;
 }
+rows = [["FECHA", "VENDEDOR"], ["30/11/2026", "Vendedor histórico"]];
+assert.equal(api.doGet({parameter: {action: "listarRelevamientos", sessionToken: "admin"}}).results[0].supervisor, "",
+  "Sheets created before the supervisor field leave historical records unassigned");
 rows = [];
 assert.deepEqual(api.doPost({parameter: {action: "listarRelevamientos", sessionToken: "admin"}}).results, []);
 rows = [["INVALID", "VENDEDOR", "CONTACTO"]];
@@ -123,6 +126,12 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
     assert.equal(highlighted().length, 1, "Records without a seller cannot be highlighted");
   }
   if (mode === "terrain-menu") {
+    context.window.terrenoDashboard.setRecords([
+      {fecha: "2026-11-30", vendedor: "Ana", supervisor: "Brito Pozo Yadira"},
+      {fecha: "2026-11-30", vendedor: "Ana", supervisor: ""}
+    ]);
+    assert.deepEqual(get("terrain-sellers-body").children.map(row => row.children[0].textContent),
+      ["Brito Pozo Yadira", "Sin supervisor"], "The table separates saved supervisors from unassigned records for the same seller");
     context.window.terrenoDashboard.setRecords([
       {fecha: "2026-11-30", vendedor: "Ana"},
       {fecha: "2026-11-30", vendedor: "Bruno"},
