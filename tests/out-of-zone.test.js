@@ -26,7 +26,12 @@ let lockAcquisitions = 0;
 let flushes = 0;
 const api = new Function('SpreadsheetApp', 'LockService', source + `
   readSellers = () => ['Test'];
-  readSellerSupervisors_ = () => new Map([['test', 'Supervisor de Relevamientos'], ['otro', 'Rojas']]);
+  readSellerSupervisors_ = () => new Map([
+    ['test', 'Supervisor de Relevamientos'], ['otro', 'Rojas'], ['uno', 'Gayoso'],
+    ['dos', '  BRITO  '], ['tres', 'Cáceres'], ['cuatro', 'Cáceres Riveros, Carlos Rubén'],
+    ['cinco', 'Yadira Brito Pozo'], ['seis', 'Jorge Rojas Gayoso'], ['siete', 'José Brito'],
+    ['ocho', 'Jose Brito'], ['nueve', 'edificios']
+  ]);
   getAuthSession = token => ({full: { rol: 'Full', nombre: 'Vendedor Full' }, edificios: { rol: 'Edificios', nombre: 'Test' }}[token] || null);
   createUniqueId = () => 7;
   submitResponse = (success, message, type, results, record) => ({success, message, type, results, record});
@@ -89,11 +94,14 @@ for (const empresa of ['TIGO', 'PERSONAL', 'CLARO', 'NEO', 'COPACO', 'Otros']) {
 assert.equal(api.saveEdificioNuevo({ ...parameters, presenciaCompetencia: 'Si', empresa: 'Inventada', promocionCompetencia: 'Sin bonificación' }).success, false);
 const options = api.doPost({ parameter: { action: 'obtenerVendedores', sessionToken: 'full', rolVendedor: 'Edificios', opcionesEdificioNuevo: 'supervisores' } });
 assert.deepEqual(options.results, [], 'Full only loads supervisors and keeps its assigned seller');
-assert.deepEqual(options.record.supervisores, ['Brito Pozo Yadira', 'Caceres Riveros Carlos Ruben', 'Edificios', 'Rojas Gayoso Jorge', 'Supervisor de Relevamientos']);
+assert.deepEqual(options.record.supervisores, ['Brito Pozo Yadira', 'Caceres Riveros Carlos Ruben', 'Edificios', 'José Brito', 'Rojas Gayoso Jorge', 'Supervisor de Relevamientos'],
+  'Aliases and spelling differences collapse into one option without removing a distinct supervisor with the same surname');
 const fullRegistration = api.doPost({ parameter: { ...parameters, sessionToken: 'full', supervisor: 'Supervisor de Relevamientos' } });
 assert.equal(fullRegistration.success, true, fullRegistration.message);
 assert.equal(saved.at(-1)[api.HEADERS.indexOf('VENDEDOR')], 'Vendedor Full', 'Full registration uses the seller name from the session');
 assert.equal(saved.at(-1)[api.HEADERS.indexOf('SUPERVISOR')], 'Supervisor de Relevamientos');
+assert.equal(api.doPost({ parameter: { ...parameters, sessionToken: 'full', supervisor: 'Cáceres' } }).success, true);
+assert.equal(saved.at(-1)[api.HEADERS.indexOf('SUPERVISOR')], 'Caceres Riveros Carlos Ruben', 'An older alias is saved as the full name');
 const buildingRegistration = api.doPost({ parameter: { ...parameters, sessionToken: 'edificios', supervisor: 'Rojas Gayoso Jorge' } });
 assert.equal(buildingRegistration.success, true, buildingRegistration.message);
 assert.equal(saved.at(-1)[api.HEADERS.indexOf('SUPERVISOR')], 'Edificios', 'Edificios ignores the submitted supervisor and always stores Edificios');

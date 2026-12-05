@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-apps-script-telefono"></script>
+  <script src="auth.js?v=20261205-apps-script-supervisores"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Relevamientos</title>
@@ -78,7 +78,7 @@
       </div>
       <div class="survey-field">
         <label for="survey-contact">Contacto <span class="survey-required" aria-hidden="true">*</span></label>
-        <input id="survey-contact" name="contacto" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09XX-XXXXXX" pattern="(?=(?:[^0-9]*[0-9]){6})\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981-123456 o +595981123456." required>
+        <input id="survey-contact" name="contacto" type="tel" inputmode="numeric" data-phone-input autocomplete="tel" placeholder="09XX-XXXXXX" pattern="(?=(?:[^0-9]*[0-9]){6})\+?[0-9][0-9\(\) .\-]{5,24}" title="Ingresá un teléfono válido, por ejemplo 0981-123456 o +595981123456." required>
       </div>
       <div class="survey-field">
         <label for="survey-company">Empresa Actual <span class="survey-required" aria-hidden="true">*</span></label>
@@ -166,6 +166,7 @@
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
   </main>
+  <script src="telefono.js"></script>
   <script src="terreno-formularios-loader.js"></script>
   <script src="relevamientos.js?v=contacto-requerido"></script>
 </body>

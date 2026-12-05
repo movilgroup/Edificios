@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-apps-script-telefono"></script>
+  <script src="auth.js?v=20261205-apps-script-supervisores"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Edificio Nuevo</title>
@@ -991,6 +991,7 @@
   <footer class="site-footer">
     <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
   </footer>
+  <script src="telefono.js"></script>
   <script>
     const GOOGLE_APPS_SCRIPT_URL = edificioAuth.endpoint;
     const form = document.getElementById("building-form");
@@ -1271,6 +1272,7 @@
           if (field.name === "telefono") {
             input.autocomplete = "tel";
             input.inputMode = "numeric";
+            input.dataset.phoneInput = "";
             input.placeholder = "09XX-XXXXXX";
             input.pattern = "(?=(?:[^0-9]*[0-9]){6})\\+?[0-9][0-9\\(\\) .\\-]{5,24}";
             input.title = "Ingresá un teléfono válido, por ejemplo 0981-123456.";

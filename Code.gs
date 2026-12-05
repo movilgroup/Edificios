@@ -10,6 +10,11 @@ const EXTERNAL_SUPERVISORS = new Map([
   ["Carlos", "Caceres Riveros Carlos Ruben"],
   ["Yadira", "Brito Pozo Yadira"]
 ]);
+const BUILDING_SUPERVISOR_ALIASES = new Map([
+  ["Rojas", ["Gayoso", "Rojas Gayoso", "Jorge Gayoso", "Jorge Rojas"]],
+  ["Carlos", ["Caceres", "Caceres Riveros", "Carlos Caceres", "Carlos Ruben Caceres"]],
+  ["Yadira", ["Brito", "Brito Pozo", "Yadira Brito"]]
+]);
 const FOLLOW_UP_FIELDS = [
   { header: "NOTA DE AUTORIZACIÓN", parameter: "notaAutorizacion" },
   { header: "RELEVAMIENTO TÉCNICA", parameter: "relevamientoTecnica" },
@@ -897,7 +902,11 @@ function getSellers(parameters) {
     if (requestedRole && !role) throw new Error("El rol solicitado no es válido.");
     const options = { rolVendedor: role };
     const formOptions = role === "Edificios" ? parameters.opcionesEdificioNuevo : "";
-    if (formOptions === "supervisores" || formOptions === "todos") options.supervisores = readBuildingSupervisors_();
+    if (formOptions === "supervisores" || formOptions === "todos") {
+      options.supervisores = Array.from(new Set(readBuildingSupervisorNames_().values())).sort(function (a, b) {
+        return a.localeCompare(b, "es");
+      });
+    }
     const sellers = formOptions === "supervisores" ? [] : readSellers(role);
     return submitResponse(true, "Vendedores cargados.", "edificio-sellers", sellers, options);
   } catch (error) {
@@ -929,12 +938,24 @@ function readSellerSupervisors_() {
   return supervisors;
 }
 
-function readBuildingSupervisors_() {
-  const names = new Set(["Edificios", ...EXTERNAL_SUPERVISORS.values()]);
-  readSellerSupervisors_().forEach(function (supervisor) {
-    names.add(EXTERNAL_SUPERVISORS.get(supervisor) || supervisor);
+function supervisorNameKey_(name) {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es")
+    .replace(/[,.]/g, " ").trim().split(/\s+/).sort().join(" ");
+}
+
+function readBuildingSupervisorNames_() {
+  const names = new Map([["edificios", "Edificios"]]);
+  EXTERNAL_SUPERVISORS.forEach(function (fullName, shortName) {
+    const aliases = BUILDING_SUPERVISOR_ALIASES.get(shortName) || [];
+    [fullName, shortName, ...aliases].forEach(function (alias) {
+      names.set(supervisorNameKey_(alias), fullName);
+    });
   });
-  return Array.from(names).sort(function (a, b) { return a.localeCompare(b, "es"); });
+  readSellerSupervisors_().forEach(function (supervisor) {
+    const key = supervisorNameKey_(supervisor);
+    if (key && !names.has(key)) names.set(key, supervisor.trim().replace(/\s+/g, " "));
+  });
+  return names;
 }
 
 function findBuildingRow(sheet, id) {
@@ -1402,9 +1423,12 @@ function saveEdificioNuevo(parameters) {
   if (role === "Edificios" || role === "Full") {
     building.vendedor = String(actor.nombre || actor.usuario || "").trim();
   }
-  const supervisor = role === "Edificios" ? "Edificios" : String(parameters.supervisor || "").trim();
-  if (supervisor && role !== "Edificios" && !readBuildingSupervisors_().includes(supervisor)) {
-    return submitResponse(false, "Seleccioná un supervisor disponible.");
+  let supervisor = String(parameters.supervisor || "").trim();
+  if (role === "Edificios") {
+    supervisor = "Edificios";
+  } else if (supervisor) {
+    supervisor = readBuildingSupervisorNames_().get(supervisorNameKey_(supervisor));
+    if (!supervisor) return submitResponse(false, "Seleccioná un supervisor disponible.");
   }
   const validationMessage = validateBuildingData(building, role === "Full" && Boolean(building.vendedor));
   if (validationMessage) {
