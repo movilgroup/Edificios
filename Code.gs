@@ -509,38 +509,45 @@ function listTerrainSurveys(parameters) {
     return submitResponse(false, "Solo Supervisor, Gerencia y Backoffice pueden consultar el resumen de relevamientos.", "auth-forbidden");
   }
   try {
-    const spreadsheet = SpreadsheetApp.openById(TERRAIN_SPREADSHEET_ID);
-    const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
-    if (!sheet) throw new Error("No se encontró la pestaña de Relevamientos.");
-    const results = [];
-    if (sheet.getLastRow() > 0) {
-      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
-        .map(function (value) { return value.trim().toUpperCase(); });
-      const dateColumn = headers.indexOf("FECHA");
-      const sellerColumn = headers.indexOf("VENDEDOR");
-      const supervisorColumn = headers.indexOf("SUPERVISOR");
-      if (dateColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas FECHA y VENDEDOR.");
-      if (sheet.getLastRow() > 1) {
-        const timeZone = spreadsheet.getSpreadsheetTimeZone();
-        sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues().forEach(function (row) {
-          if (row.every(function (value) { return value === ""; })) return;
-          const seller = String(row[sellerColumn] || "").trim().replace(/\s+/g, " ");
-          const timestamp = row[dateColumn];
-          const date = normalizeSearchDate(timestamp, timeZone);
-          results.push({
-            fecha: date,
-            hora: date ? normalizeSheetTime_(timestamp, timeZone) : "",
-            vendedor: seller,
-            supervisor: supervisorColumn < 0 ? "" : String(row[supervisorColumn] || "").trim()
-          });
-        });
-      }
-    }
-    return submitResponse(true, "Relevamientos cargados.", "terrain-list", results);
+    const includeCommercial = parameters.incluirDesembarco === "1";
+    const surveys = readTerrainDashboardRows_(TERRAIN_SPREADSHEET_ID, "relevamientos");
+    const results = includeCommercial
+      ? surveys.concat(readTerrainDashboardRows_(COMMERCIAL_SPREADSHEET_ID, "desembarco"))
+      : surveys;
+    return submitResponse(true, "Registros de Externos cargados.", "terrain-list", results, { incluyeDesembarco: includeCommercial });
   } catch (error) {
     console.error(error);
-    return submitResponse(false, "No se pudieron cargar los relevamientos. Revisá la configuración y el acceso a la planilla.", "terrain-list", []);
+    return submitResponse(false, "No se pudieron cargar los registros de Externos. Revisá el acceso a las planillas.", "terrain-list", []);
   }
+}
+
+function readTerrainDashboardRows_(spreadsheetId, type) {
+  const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
+  if (!sheet) throw new Error("No se encontró la pestaña gid=0 de " + type + ".");
+  const lastRow = sheet.getLastRow();
+  if (lastRow === 0) return [];
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+    .map(function (value) { return value.trim().toUpperCase(); });
+  const dateColumn = headers.indexOf("FECHA");
+  const sellerColumn = headers.indexOf("VENDEDOR");
+  const supervisorColumn = headers.indexOf("SUPERVISOR");
+  if (dateColumn < 0 || sellerColumn < 0) throw new Error("Faltan las columnas FECHA y VENDEDOR en " + type + ".");
+  if (lastRow === 1) return [];
+  const timeZone = spreadsheet.getSpreadsheetTimeZone();
+  return sheet.getRange(2, 1, lastRow - 1, headers.length).getValues()
+    .filter(function (row) { return row.some(function (value) { return value !== ""; }); })
+    .map(function (row) {
+      const timestamp = row[dateColumn];
+      const date = normalizeSearchDate(timestamp, timeZone);
+      return {
+        tipo: type,
+        fecha: date,
+        hora: date ? normalizeSheetTime_(timestamp, timeZone) : "",
+        vendedor: String(row[sellerColumn] || "").trim().replace(/\s+/g, " "),
+        supervisor: supervisorColumn < 0 ? "" : String(row[supervisorColumn] || "").trim()
+      };
+    });
 }
 
 function doGet(event) {

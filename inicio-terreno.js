@@ -3,6 +3,9 @@
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.body.classList.contains("supervisor-home")) return;
     const dateFilter = document.getElementById("home-date");
+    const surveysFilter = document.getElementById("home-terrain-surveys");
+    const commercialFilter = document.getElementById("home-terrain-commercial");
+    const sourceStatus = document.getElementById("home-terrain-source-status");
     let loadState = {};
     const bars = document.getElementById("home-terrain-bars");
     const pie = document.getElementById("home-terrain-pie");
@@ -15,8 +18,11 @@
 
     function render(records) {
       const selectedDate = readDisplayDate(dateFilter.value);
-      if (Array.isArray(records) && selectedDate) {
-        records = records.filter(function (record) { return record.fecha === selectedDate; });
+      if (Array.isArray(records)) {
+        records = records.filter(function (record) {
+          const selectedSource = record.tipo === "desembarco" ? commercialFilter.checked : surveysFilter.checked;
+          return selectedSource && (!selectedDate || record.fecha === selectedDate);
+        });
       }
       bars.replaceChildren();
       legend.replaceChildren();
@@ -25,8 +31,11 @@
       bars.hidden = !available;
       content.hidden = !available;
       if (!available) {
-        barStatus.textContent = pieStatus.textContent = Array.isArray(records)
-          ? "No hay relevamientos para mostrar." : "No hay datos de relevamientos disponibles.";
+        const message = !surveysFilter.checked && !commercialFilter.checked
+          ? "Seleccioná Relevamientos o Desembarco."
+          : Array.isArray(records) ? "No hay registros para los filtros seleccionados." : "No hay datos de Externos disponibles.";
+        barStatus.textContent = message;
+        pieStatus.textContent = "";
         return;
       }
       const grouped = new Map();
@@ -82,22 +91,31 @@
         start = end;
       });
       pie.style.background = "conic-gradient(" + segments.join(", ") + ")";
-      pie.setAttribute("aria-label", "Participación en los relevamientos. " + descriptions.join(". "));
-      barStatus.textContent = records.length + " relevamientos en total.";
+      pie.setAttribute("aria-label", "Participación en los registros de Externos. " + descriptions.join(". "));
+      barStatus.textContent = records.length === 1 ? "1 registro en total." : records.length + " registros en total.";
       pieStatus.textContent = "";
     }
 
     window.addEventListener("terrain-records-updated", function (event) {
       render(event.detail);
     });
-    window.addEventListener("home-date-changed", function () {
+    function updateFilters() {
       if (!loadState.pending && !loadState.error) render(window.terrenoDashboard.getRecords());
-    });
+    }
+    window.addEventListener("home-date-changed", updateFilters);
+    surveysFilter.addEventListener("change", updateFilters);
+    commercialFilter.addEventListener("change", updateFilters);
     window.addEventListener("terrain-load-state", function (event) {
       const state = event.detail;
       loadState = state;
+      commercialFilter.disabled = state.includesCommercial !== true;
+      const missingCommercial = state.includesCommercial === false && !state.pending && !state.error;
+      if (missingCommercial) commercialFilter.checked = false;
+      sourceStatus.hidden = !missingCommercial;
+      sourceStatus.textContent = missingCommercial ? "Actualizá el servicio de datos para consultar Desembarco." : "";
       if (state.pending || state.error) {
-        barStatus.textContent = pieStatus.textContent = state.error || "Cargando relevamientos de Externos...";
+        barStatus.textContent = state.error || "Cargando registros de Externos...";
+        pieStatus.textContent = "";
       }
     });
     const retry = document.createElement("button");

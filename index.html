@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-supervisor-guardado"></script>
+  <script src="auth.js?v=20261205-fuentes-externos"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -147,6 +147,10 @@
       #home-terrain-pie-legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; width: 100%; font-size: calc(13px - var(--desktop-font-reduction, 0px)); }
       #home-terrain-pie-legend li { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
       .home-terrain-status { color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
+      .home-terrain-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 16px; text-align: left; }
+      .home-terrain-sources label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+      .home-terrain-sources input { width: 18px; height: 18px; margin: 0; accent-color: #d72d32; }
+      #home-terrain-source-status { margin: 0 0 16px; text-align: left; }
     }
     @media (min-width: 0px) {
       body.has-supervisor-sidebar.buildings-menu main { max-width: 1280px; }
@@ -529,19 +533,24 @@
     </section>
     <section id="home-terrain-overview" class="home-group" aria-labelledby="home-terrain-title">
       <h2 id="home-terrain-title" class="home-group-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Externos</h2>
+      <div class="home-terrain-sources" role="group" aria-label="Filtrar Externos por tipo de registro">
+        <label><input id="home-terrain-surveys" type="checkbox" checked>Relevamientos</label>
+        <label><input id="home-terrain-commercial" type="checkbox" aria-describedby="home-terrain-source-status" disabled>Desembarco</label>
+      </div>
+      <p id="home-terrain-source-status" class="home-terrain-status" role="status" hidden></p>
       <div class="home-chart-grid">
         <section class="home-chart-card" aria-labelledby="home-terrain-bars-title">
-          <h3 id="home-terrain-bars-title">Cantidad de relevamientos por vendedor</h3>
-          <ul id="home-terrain-bars" aria-label="Relevamientos por vendedor" hidden></ul>
-          <p id="home-terrain-bars-status" class="home-terrain-status" role="status">No hay datos de relevamientos disponibles.</p>
+          <h3 id="home-terrain-bars-title">Cantidad de registros por vendedor</h3>
+          <ul id="home-terrain-bars" aria-label="Registros por vendedor" hidden></ul>
+          <p id="home-terrain-bars-status" class="home-terrain-status" role="status">No hay datos de Externos disponibles.</p>
         </section>
         <section class="home-chart-card" aria-labelledby="home-terrain-pie-title">
-          <h3 id="home-terrain-pie-title">Participación en los relevamientos</h3>
+          <h3 id="home-terrain-pie-title">Participación por vendedor</h3>
           <div id="home-terrain-pie-content" hidden>
             <div id="home-terrain-pie" role="img" aria-label="Participación por vendedor"></div>
             <ul id="home-terrain-pie-legend"></ul>
           </div>
-          <p id="home-terrain-pie-status" class="home-terrain-status" role="status">No hay datos de relevamientos disponibles.</p>
+          <p id="home-terrain-pie-status" class="home-terrain-status" role="status">No hay datos de Externos disponibles.</p>
         </section>
       </div>
     </section>
@@ -799,7 +808,7 @@
   <script src="edificios.js?v=fecha-latinoamerica"></script>
   <script src="inicio.js?v=fecha-latinoamerica"></script>
   <script src="terreno.js?v=fecha-latinoamerica"></script>
-  <script src="inicio-terreno.js?v=fecha-latinoamerica"></script>
-  <script src="terreno-datos.js?v=20261130-datos"></script>
+  <script src="inicio-terreno.js?v=fuentes-externos"></script>
+  <script src="terreno-datos.js?v=fuentes-externos"></script>
 </body>
 </html>

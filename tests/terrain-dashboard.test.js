@@ -6,21 +6,33 @@ const root = path.join(__dirname, "..");
 let rows = [["FECHA", "VENDEDOR", "CONTACTO", "SUPERVISOR"],
   [new Date("2026-11-30T12:00:00Z"), " Pérez, Ana ", "0981000000", "Brito Pozo Yadira"],
   ["29/11/2026", "Histórico", "private", ""], ["30/11/2026 8:05:20", "Hora histórica", "", ""], ["", "", "", ""]];
-let reads = 0, broken = false;
-const sheet = {
-  getSheetId: () => 0, getLastRow: () => rows.length, getLastColumn: () => rows[0]?.length || 0,
-  getRange(row, column, count = 1, width = 1) {
-    const values = () => rows.slice(row - 1, row - 1 + count).map(r => r.slice(column - 1, column - 1 + width));
-    return { getValues: values, getDisplayValues: () => values().map(r => r.map(String)) };
-  }
-};
+const commercialRows = [["FECHA", "VENDEDOR", "SUPERVISOR", "CONTACTO"],
+  ["30/11/2026 14:30:00", "Pérez, Ana", "Rojas Gayoso Jorge", "0981999999"]];
+const surveyId = "1oOvlb4NRRQ0pd3bzyKk3_fAhv_8e571a6zWjTscYvBQ";
+const commercialId = "1vfCvK35Iw2qUOrnZGN2a5b56VqjY8goFBdwqCuB6yJU";
+const reads = [];
+let broken = false;
+function makeSheet(records) {
+  return {
+    getSheetId: () => 0, getLastRow: () => records.length, getLastColumn: () => records[0]?.length || 0,
+    getRange(row, column, count = 1, width = 1) {
+      const values = () => records.slice(row - 1, row - 1 + count).map(r => r.slice(column - 1, column - 1 + width));
+      return { getValues: values, getDisplayValues: () => values().map(r => r.map(String)) };
+    }
+  };
+}
 const api = new Function("SpreadsheetApp", "Utilities", "console", fs.readFileSync(path.join(root, "Code.gs"), "utf8") + `
   getAuthSession = token => ({admin: {rol: 'Supervisor'}, external: {rol: 'Externos'}, building: {rol: 'Edificios'}}[token] || null);
   readSellerSupervisors_ = () => { throw new Error('The terrain dashboard must not read the seller directory'); };
-  submitResponse = (success, message, type, results) => ({success, message, type, results});
+  submitResponse = (success, message, type, results, record) => ({success, message, type, results, record});
   return {doPost, doGet};
 `)(
-  { openById(id) { reads++; assert.equal(id, "1oOvlb4NRRQ0pd3bzyKk3_fAhv_8e571a6zWjTscYvBQ"); if (broken) throw Error("offline"); return {getSheets: () => [sheet], getSpreadsheetTimeZone: () => "America/Asuncion"}; } },
+  { openById(id) {
+    reads.push(id);
+    assert([surveyId, commercialId].includes(id));
+    if (broken) throw Error("offline");
+    return {getSheets: () => [makeSheet(id === surveyId ? rows : commercialRows)], getSpreadsheetTimeZone: () => "America/Asuncion"};
+  } },
   { formatDate(date, zone, format) {
     assert.equal(zone, "America/Asuncion");
     if (format === "yyyy-MM-dd") return date.toISOString().slice(0, 10);
@@ -30,18 +42,26 @@ const api = new Function("SpreadsheetApp", "Utilities", "console", fs.readFileSy
   { error() {} }
 );
 for (const method of ["doPost", "doGet"]) {
-  const request = token => api[method]({parameter: {action: "listarRelevamientos", sessionToken: token}});
-  const before = reads;
-  for (const token of ["external", "building", "missing"]) assert.equal(request(token).success, false);
-  assert.equal(reads, before, "Unauthorized requests never access the spreadsheet");
+  const request = (token, incluirDesembarco) => api[method]({parameter: {action: "listarRelevamientos", sessionToken: token, incluirDesembarco}});
+  const before = reads.length;
+  for (const token of ["external", "building", "missing"]) assert.equal(request(token, "1").success, false);
+  assert.equal(reads.length, before, "Unauthorized requests never access either spreadsheet");
   const result = request("admin");
   assert.equal(result.type, "terrain-list");
+  assert.deepEqual(reads.slice(before), [surveyId], "The Externos module still reads only Relevamientos");
+  assert.equal(result.record.incluyeDesembarco, false);
   assert.deepEqual(result.results, [
-    {fecha: "2026-11-30", hora: "09:00", vendedor: "Pérez, Ana", supervisor: "Brito Pozo Yadira"},
-    {fecha: "2026-11-29", hora: "", vendedor: "Histórico", supervisor: ""},
-    {fecha: "2026-11-30", hora: "08:05", vendedor: "Hora histórica", supervisor: ""}
+    {tipo: "relevamientos", fecha: "2026-11-30", hora: "09:00", vendedor: "Pérez, Ana", supervisor: "Brito Pozo Yadira"},
+    {tipo: "relevamientos", fecha: "2026-11-29", hora: "", vendedor: "Histórico", supervisor: ""},
+    {tipo: "relevamientos", fecha: "2026-11-30", hora: "08:05", vendedor: "Hora histórica", supervisor: ""}
   ]);
   assert(!JSON.stringify(result).includes("0981000000"), "Dashboard does not expose client contact details");
+  const combined = request("admin", "1");
+  assert.deepEqual(reads.slice(before + 1), [surveyId, commercialId], "The home list opens both source sheets");
+  assert.equal(combined.record.incluyeDesembarco, true);
+  assert.deepEqual(combined.results, [...result.results,
+    {tipo: "desembarco", fecha: "2026-11-30", hora: "14:30", vendedor: "Pérez, Ana", supervisor: "Rojas Gayoso Jorge"}]);
+  assert(!JSON.stringify(combined).includes("0981999999"), "Desembarco summaries also exclude customer contacts");
   broken = true;
   assert.equal(request("admin").success, false, "Read errors are not reported as an empty success");
   broken = false;
@@ -70,6 +90,8 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
     };
   }
   function get(id) { if (!nodes.has(id)) nodes.set(id, Object.assign(element(), { id })); return nodes.get(id); }
+  get("home-terrain-surveys").checked = true;
+  get("home-terrain-commercial").checked = false;
   const dispatch = event => { for (const handler of [...(events.get(event.type) || [])]) handler(event); };
   const context = vm.createContext({Intl, console,
     CustomEvent: function (type, options) { this.type = type; this.detail = options.detail; },
@@ -87,8 +109,11 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
   if (["external", "buildings-menu"].includes(mode)) { assert.equal(requests.length, 0); continue; }
   assert.equal(requests.length, 1, "Home and panel share one request");
   assert.equal(requests[0].children[0].value, "listarRelevamientos");
+  assert.equal(requests[0].children.find(field => field.name === "incluirDesembarco")?.value,
+    mode === "supervisor-home" ? "1" : undefined);
   const respond = (data, trusted = true) => dispatch({type: "message", data, trusted});
-  const result = {type: "terrain-list", success: true, results: [{fecha: "2026-11-30", vendedor: "Ana", supervisor: "Rojas"}]};
+  const result = {type: "terrain-list", success: true, record: {incluyeDesembarco: mode === "supervisor-home"},
+    results: [{tipo: "relevamientos", fecha: "2026-11-30", vendedor: "Ana", supervisor: "Rojas"}]};
   respond(result, false);
   assert.equal(context.window.terrenoDashboard.getRecords(), null);
   respond(result);
@@ -124,6 +149,33 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
     get("home-date").value = "01/12/2026";
     dispatch({type: "home-date-changed"});
     assert.equal(highlighted().length, 1, "Records without a seller cannot be highlighted");
+
+    get("home-date").value = "";
+    context.window.terrenoDashboard.setRecords([
+      {tipo: "relevamientos", fecha: "2026-11-30", vendedor: "Ana"},
+      {tipo: "relevamientos", fecha: "2026-12-01", vendedor: "Bruno"},
+      {tipo: "desembarco", fecha: "2026-11-30", vendedor: "  ANA  "},
+      {tipo: "desembarco", fecha: "2026-12-01", vendedor: "Ana"}
+    ]);
+    const counts = () => get("home-terrain-bars").children.map(row => [row.children[1].textContent, row.children[0].children[0].children[0].textContent]);
+    const surveys = get("home-terrain-surveys");
+    const commercial = get("home-terrain-commercial");
+    assert.equal(commercial.disabled, false);
+    assert.deepEqual(counts(), [["Ana", 1], ["Bruno", 1]], "Relevamientos is the default");
+    commercial.checked = true;
+    commercial.handlers.get("change")();
+    assert.deepEqual(counts(), [["Ana", 3], ["Bruno", 1]], "Both sources contribute to one total per seller");
+    assert.match(get("home-terrain-pie-legend").children[0].children[1].textContent, /Ana: 3 \(75/);
+    get("home-date").value = "30/11/2026";
+    dispatch({type: "home-date-changed"});
+    assert.deepEqual(counts(), [["Ana", 2]], "The date filter applies to both sources");
+    surveys.checked = false;
+    surveys.handlers.get("change")();
+    assert.deepEqual(counts(), [["ANA", 1]], "Desembarco works on its own");
+    commercial.checked = false;
+    commercial.handlers.get("change")();
+    assert.equal(get("home-terrain-bars").hidden, true, "No selected sources shows no records");
+    assert.equal(requests.length, 1, "Changing sources does not send another request");
   }
   if (mode === "terrain-menu") {
     context.window.terrenoDashboard.setRecords([
@@ -188,6 +240,10 @@ for (const mode of ["supervisor-home", "terrain-menu", "buildings-menu", "extern
   assert.equal(get("terrain-retry").hidden, false);
   get("terrain-retry").handlers.get("click")();
   respond({type: "terrain-list", success: true, results: []});
+  if (mode === "supervisor-home") {
+    assert.equal(get("home-terrain-commercial").disabled, true, "An older Apps Script is not mistaken for an empty Desembarco sheet");
+    assert.equal(get("home-terrain-source-status").hidden, false);
+  }
   assert.equal(get("terrain-total").textContent, 0);
   assert.equal(get("terrain-seller").disabled, false);
   context.window.terrenoData.reload();
