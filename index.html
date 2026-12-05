@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-fuentes-externos"></script>
+  <script src="auth.js?v=20261205-rol-desktop"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -397,7 +397,8 @@
       body.terrain-menu main > nav { grid-template-columns: minmax(0, 1fr); }
       .terrain-overview { gap: 0; }
       #terrain-counters { order: -1; margin-bottom: 16px; }
-      .terrain-overview .terrain-source-header { grid-template-columns: minmax(0, 1fr) minmax(min(120px, 55%), 1fr); padding: 8px 12px 0; border: 1px solid #444; border-bottom: 0; border-radius: 14px 14px 0 0; background: #1b1b1b; }
+      .terrain-overview .terrain-source-header { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 12px 0; border: 1px solid #444; border-bottom: 0; border-radius: 14px 14px 0 0; background: #1b1b1b; }
+      .terrain-overview .terrain-source-options { justify-content: flex-start; }
       .terrain-overview .terrain-source-options label { font-size: 14px; }
       #terrain-chart-title { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
       #terrain-source-status { padding: 8px 12px; }

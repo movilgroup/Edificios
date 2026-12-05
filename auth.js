@@ -195,7 +195,7 @@
       const hasBothModules = hasRole("Edificios") && hasRole("Externos");
       const style = document.createElement("style");
       style.textContent = `
-        #supervisor-sidebar, #supervisor-session { display: none; }
+        #supervisor-sidebar, #supervisor-session, #supervisor-session .profile-role { display: none; }
         #supervisor-menu-toggle { display: none; }
         #supervisor-menu-panel { display: flex; flex-direction: column; flex: 1; gap: 12px; }
         @media (max-width: 1023px) {
@@ -223,7 +223,7 @@
         @media (min-width: 1024px) {
           body.has-supervisor-sidebar { padding-left: 252px; padding-top: 148px; }
           body.has-supervisor-sidebar main .logo,
-          body.has-supervisor-sidebar main .session-user-name,
+          body:is(.has-supervisor-sidebar, .has-mobile-menu) main .session-user-name,
           body.has-supervisor-sidebar main .session-actions { display: none; }
           body.has-supervisor-sidebar #supervisor-sidebar { box-sizing: border-box; display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 252px; padding: 32px 18px; background: #1b1b1b; border-right: 1px solid #3c3c3c; z-index: 100; overflow-y: auto; }
           #supervisor-sidebar .sidebar-logo { display: block; width: 120px; height: auto; margin: 0 auto 24px; }
@@ -234,9 +234,10 @@
           #supervisor-sidebar nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
           #supervisor-sidebar nav a { gap: 10px; }
           #supervisor-sidebar .sidebar-icon { width: 20px; height: 20px; flex-shrink: 0; }
-          body.has-supervisor-sidebar #supervisor-session { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; top: 24px; right: 32px; max-width: calc(100% - 300px); text-align: right; font-family: Arial, sans-serif; }
+          #supervisor-session { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; top: 24px; right: 32px; max-width: min(320px, 24vw); text-align: right; font-family: Arial, sans-serif; }
           #supervisor-session p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
-          #supervisor-session .profile-name { color: #ef4444; font-size: calc(17px - var(--desktop-font-reduction, 0px)); font-weight: 600; max-width: 320px; }
+          #supervisor-session .profile-name { color: #ef4444; font-size: calc(17px - var(--desktop-font-reduction, 0px)); font-weight: 600; }
+          #supervisor-session .profile-role { display: block; color: #ddd; font-size: calc(15px - var(--desktop-font-reduction, 0px)); }
           #supervisor-sidebar .sidebar-logout { flex-shrink: 0; margin-top: auto; min-height: 44px; width: 100%; padding: 8px 14px; border: 1px solid #777; border-radius: 8px; background: #333; color: #fff; font: calc(14px - var(--desktop-font-reduction, 0px)) Arial, sans-serif; cursor: pointer; }
           #supervisor-sidebar .sidebar-logout:hover { background: #444; }
           #supervisor-sidebar .sidebar-logout:disabled { opacity: .55; cursor: wait; }
@@ -326,6 +327,9 @@
       const profileName = document.createElement("p");
       profileName.className = "profile-name";
       profileName.textContent = current.nombre || current.usuario;
+      const profileRole = document.createElement("p");
+      profileRole.className = "profile-role";
+      profileRole.textContent = current.rol.trim();
       const logout = document.createElement("button");
       logout.className = "sidebar-logout";
       logout.type = "button";
@@ -334,7 +338,7 @@
         logout.disabled = true;
         window.edificioAuth.logout();
       });
-      profile.appendChild(profileName);
+      profile.append(profileName, profileRole);
       menuPanel.appendChild(logout);
       document.body.prepend(profile);
       document.body.classList.add(isSupervisor ? "has-supervisor-sidebar" : "has-mobile-menu");
