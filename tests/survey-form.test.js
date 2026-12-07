@@ -8,6 +8,7 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["s
   const events = new Map(), nodes = new Map(), timers = new Map();
   const openedMaps = [];
   let submits = 0, sellerRequests = 0, resets = 0, busy = false, timerId = 0, lastDelay, generatedId = 0;
+  let confirmationMessage;
   const location = { href: "Relevamientos.html" };
   function get(id) {
     if (!nodes.has(id)) nodes.set(id, {
@@ -37,6 +38,7 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["s
   vm.runInNewContext(script, {
     edificioAuth: {
       session: () => ({ rol: role, nombre: "Vendedor de prueba" }), hasRole: required => required !== "Supervisor" || role === "Supervisor",
+      showRegistrationId: message => { confirmationMessage = message; },
       authorizeForm: () => true, fromFrame: event => event.trusted, endpoint: "https://example.test"
     },
     Option: function (text, value) { this.text = text; this.value = value; },
@@ -117,11 +119,12 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["s
     coordinates.handlers.get("input")();
   }
   const submit = () => form.handlers.get("submit")({ preventDefault() {} });
-  const respond = (success, trusted = true) => events.get("message")({ trusted, data: { type: kind === "commercial" ? "commercial-submit" : "survey-submit", success, message: success ? "Guardado" : "Error" } });
+  const respond = (success, trusted = true) => events.get("message")({ trusted, data: { type: kind === "commercial" ? "commercial-submit" : "survey-submit", success, message: success ? "Guardado. ID: 42." : "Error" } });
   submit(); submit();
   assert.equal(submits, 1, "Double submit is ignored while saving");
   assert.equal(busy, true);
   assert.equal(get("clear-form").disabled, true);
+  assert.equal(get("survey-status").textContent, kind === "commercial" ? "Guardado Desembarco" : "Guardando relevamiento...");
   respond(true, false);
   assert.equal(resets, 0, "Untrusted responses cannot clear entered data");
   assert.equal(get("registration-success").open, false, "Untrusted responses cannot show success");
@@ -133,7 +136,8 @@ for (const [kind, role] of [["survey", "Terreno"], ["survey", "Supervisor"], ["s
   submit(); respond(true);
   assert.equal(resets, 1, "Confirmed save clears the form once");
   assert.equal(get("survey-seller").value, role === "Supervisor" ? "" : "Vendedor de prueba", "Reset clears the selection or retains the assigned seller");
-  assert.equal(get("survey-status").textContent, "Guardado");
+  assert.equal(get("survey-status").textContent, "Guardado. ID: 42.");
+  assert.equal(confirmationMessage, "Guardado. ID: 42.", "The confirmed response supplies the ID shown in the dialog");
   assert.equal(get("registration-success").open, true, "Confirmed save shows the success dialog");
   assert.equal(lastDelay, 2000, "Success uses the same two-second delay as Edificio Nuevo");
   assert.equal(location.href, "Relevamientos.html", "The confirmation is shown before navigation");

@@ -7,6 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, "..", "auth.js"), "utf8");
 function setup() {
   let now = 1000000, sequence = 0;
   const timers = new Map(), events = new Map(), redirects = [];
+  const registrationId = { textContent: "", hidden: true };
   const initial = { token: "test", rol: "Supervisor", expiresAt: now + 1200000 };
   let stored = JSON.stringify(initial);
   const on = (type, handler) => events.set(type, handler);
@@ -20,10 +21,11 @@ function setup() {
     window,
     Date: { now: () => now },
     document: { visibilityState: "visible", createElement: () => ({}), head: {appendChild() {}},
+      getElementById: id => id === "registration-success-id" ? registrationId : null,
       documentElement: {style: {}}, addEventListener: on },
     sessionStorage: { getItem: () => stored, setItem: (_, value) => {stored = value;}, removeItem: () => {stored = null;} }
   });
-  return {window, timers, events, redirects, advance(ms) {now += ms;}, get stored() {return stored;}};
+  return {window, timers, events, redirects, registrationId, advance(ms) {now += ms;}, get stored() {return stored;}};
 }
 
 const active = setup();
@@ -45,4 +47,15 @@ for (const event of ["pageshow", "focus", "visibilitychange"]) {
   assert.equal(suspended.stored, null);
   assert.deepEqual(suspended.redirects, ["Login.html"], "Expired session is closed on " + event);
 }
+const confirmation = setup();
+for (const [message, id] of [
+  ["Registro guardado. ID asignado: 7", "7"],
+  ["Relevamiento registrado correctamente. ID: 23.", "23"],
+  ["Acción comercial registrada correctamente. ID: 54.", "54"]
+]) {
+  confirmation.window.edificioAuth.showRegistrationId(message);
+  assert.deepEqual(confirmation.registrationId, { textContent: "ID: " + id, hidden: false });
+}
+confirmation.window.edificioAuth.showRegistrationId("Registro exitoso");
+assert.deepEqual(confirmation.registrationId, { textContent: "", hidden: true }, "A response without an ID clears the old ID");
 console.log("Automatic session expiration and suspended tab checks passed.");

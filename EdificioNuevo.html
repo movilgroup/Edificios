@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-rol-desktop"></script>
+  <script src="auth.js?v=id-confirmacion"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Edificio Nuevo</title>
@@ -975,9 +975,10 @@
       </div>
     </dialog>
 
-    <dialog id="registration-success" aria-labelledby="registration-success-title">
+    <dialog id="registration-success" aria-labelledby="registration-success-title" aria-describedby="registration-success-id">
       <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
       <h2 id="registration-success-title">Registro exitoso</h2>
+      <p id="registration-success-id" hidden></p>
     </dialog>
     <iframe name="submit-frame" title="Respuesta del envío" hidden></iframe>
     <form id="edit-load-form" method="get" target="edit-load-frame" hidden>
@@ -1811,6 +1812,7 @@
         saveButton.disabled = true;
         submitButton.disabled = true;
         const successDialog = document.getElementById("registration-success");
+        edificioAuth.showRegistrationId(event.data.message);
         successDialog.addEventListener("close", function () {
           window.location.href = isEditMode ? "Consulta.html" : "index.html";
         }, { once: true });

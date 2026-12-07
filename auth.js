@@ -116,6 +116,12 @@
     hasRole: hasRole,
     requireLogin: requireLogin,
     fromFrame: fromFrame,
+    showRegistrationId: function (message) {
+      const element = document.getElementById("registration-success-id");
+      const match = typeof message === "string" && /\bID(?: asignado)?:\s*(\d+)\.?\s*$/i.exec(message);
+      element.textContent = match ? "ID: " + match[1] : "";
+      element.hidden = !match;
+    },
     save: function (value) {
       sessionStorage.setItem(key, JSON.stringify(value));
       scheduleExpiration();

@@ -6,7 +6,7 @@
   const isCommercial = form.dataset.kind === "commercial";
   const responseType = isCommercial ? "commercial-submit" : "survey-submit";
   const recordLabel = isCommercial ? "la acción comercial" : "el relevamiento";
-  const savingLabel = isCommercial ? "Guardando acción comercial..." : "Guardando relevamiento...";
+  const savingLabel = isCommercial ? "Guardado Desembarco" : "Guardando relevamiento...";
   let seller = document.getElementById("survey-seller");
   const canChooseSeller = edificioAuth.hasRole("Supervisor");
   const sellersStatus = document.getElementById("external-sellers-status");
@@ -303,6 +303,7 @@
     if (data.success && data.type === responseType) {
       form.reset();
       register.disabled = true;
+      edificioAuth.showRegistrationId(data.message);
       successDialog.addEventListener("close", function () {
         window.location.href = "index.html?modulo=externos";
       }, { once: true });
