@@ -77,7 +77,7 @@
     event.preventDefault();
     if (!surveys.checked && !commercial.checked) {
       clearSearch();
-      status.textContent = "Seleccioná Relevamiento o Acciones Comerciales para buscar.";
+      status.textContent = "Seleccioná Relevamiento o Desembarco para buscar.";
       surveys.focus();
       return;
     }
@@ -142,7 +142,7 @@
         const commercial = record.tipo === "accionesComerciales";
         const badge = document.createElement("p");
         badge.className = "result-type";
-        badge.textContent = commercial ? "Acción comercial" : "Relevamiento";
+        badge.textContent = commercial ? "Desembarco" : "Relevamiento";
         const details = document.createElement("dl");
         (commercial ? commercialFields : fields).forEach(function (field) {
           if (record[field[1]] === "" || record[field[1]] == null) return;
