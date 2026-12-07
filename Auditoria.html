@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111111">
   <title>Auditoría</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <script src="auth.js?v=20261207-appscript-auditoria"></script>
+  <script src="auth.js?v=20261207-appscript-supervisores"></script>
   <style>
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -35,11 +35,9 @@
     .audit-options h2 { margin: 8px 0 0; font-size: 20px; }
     .audit-options button { justify-self: start; cursor: pointer; }
     .audit-options button:disabled { opacity: .55; cursor: default; }
-    .audit-options .audit-submit { background: #d4af37; border-color: #d4af37; color: #18130a; }
-    .audit-options #audit-submit-mobile { display: none; width: 100%; }
+    .audit-options #audit-submit { background: #d4af37; border-color: #d4af37; color: #18130a; }
     @media (max-width: 1023px) {
-      .audit-options #audit-submit-mobile { display: block; }
-      .audit-options #audit-submit { display: none; }
+      .audit-options #audit-submit { width: 100%; }
     }
     .audit-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .audit-search button { justify-self: stretch; }
@@ -148,10 +146,12 @@
     <form id="audit-form" class="audit-options" method="post" target="audit-response">
       <input type="hidden" name="action" value="registrarAuditoria">
       <input id="audit-request-id" type="hidden" name="solicitud">
-      <button id="audit-submit-mobile" class="audit-submit" type="submit" disabled>Guardar auditoría</button>
 
-      <label for="audit-supervisor">Supervisor</label>
+      <label id="audit-supervisor-label" for="audit-supervisor">Supervisor</label>
       <input id="audit-supervisor" type="text" readonly>
+      <select id="audit-supervisor-choice" name="supervisor" required hidden disabled>
+        <option value="">Cargando supervisores…</option>
+      </select>
 
       <label for="audit-sellers">Vendedor</label>
       <select id="audit-sellers" name="vendedor" required disabled>
@@ -268,7 +268,7 @@
       <label for="audit-observations-planificacion">Observaciones</label>
       <textarea id="audit-observations-planificacion" name="observacionesPlanificacion" rows="4"></textarea>
 
-      <button id="audit-submit" class="audit-submit" type="submit" disabled>Guardar auditoría</button>
+      <button id="audit-submit" type="submit" disabled>Guardar auditoría</button>
       <div class="audit-actions">
         <a id="audit-menu" class="button" href="index.html?modulo=edificios">Menu</a>
         <button id="audit-clear" type="reset">Borrar formulario</button>
@@ -283,6 +283,7 @@
     <form id="audit-sellers-form" method="post" target="audit-response" hidden>
       <input type="hidden" name="action" value="obtenerVendedores">
       <input type="hidden" name="rolVendedor" value="Edificios">
+      <input type="hidden" name="opcionesAuditoria">
     </form>
     <iframe name="audit-building-response" title="Resultados de búsqueda de edificios" hidden></iframe>
     <form id="audit-building-form" method="post" target="audit-building-response" hidden>
@@ -302,9 +303,11 @@
       const loader = document.getElementById("loader");
       const content = document.querySelector("main");
       const select = document.getElementById("audit-sellers");
+      const supervisorField = document.getElementById("audit-supervisor");
+      const supervisorChoice = document.getElementById("audit-supervisor-choice");
       const status = document.getElementById("audit-status");
       const retry = document.getElementById("audit-sellers-retry");
-      const submitButtons = document.querySelectorAll(".audit-submit");
+      const submit = document.getElementById("audit-submit");
       const sellerForm = document.getElementById("audit-sellers-form");
       const auditForm = document.getElementById("audit-form");
       const buildingForm = document.getElementById("audit-building-form");
@@ -328,7 +331,15 @@
 
       const session = auth.session();
       if (!session) { auth.requireLogin(); return; }
-      document.getElementById("audit-supervisor").defaultValue = session.nombre || session.usuario;
+      const canAssignSupervisor = ["gerencia", "backoffice"].includes(session.rol.trim().toLowerCase());
+      if (canAssignSupervisor) {
+        supervisorField.hidden = true;
+        supervisorChoice.hidden = false;
+        document.getElementById("audit-supervisor-label").htmlFor = supervisorChoice.id;
+        sellerForm.elements.namedItem("opcionesAuditoria").value = "supervisores";
+      } else {
+        supervisorField.defaultValue = session.nombre || session.usuario;
+      }
       sellerForm.action = auditForm.action = buildingForm.action = auth.endpoint;
 
       function finishRequest(message) {
@@ -337,12 +348,13 @@
         loader.hidden = true;
         content.inert = false;
         select.removeAttribute("aria-busy");
-        submitButtons.forEach(function (button) { button.disabled = select.disabled; });
+        submit.disabled = select.disabled || (canAssignSupervisor && supervisorChoice.disabled);
         status.textContent = message;
       }
 
       function showSellerError(message) {
         select.replaceChildren(new Option("Vendedores no disponibles", ""));
+        if (canAssignSupervisor) supervisorChoice.replaceChildren(new Option("Supervisores no disponibles", ""));
         finishRequest(message);
         retry.hidden = false;
       }
@@ -353,7 +365,7 @@
         loader.setAttribute("aria-label", label);
         loader.hidden = false;
         content.inert = true;
-        submitButtons.forEach(function (button) { button.disabled = true; });
+        submit.disabled = true;
         status.textContent = "";
         responseTimeout = window.setTimeout(onTimeout, timeout);
         request.submit();
@@ -364,8 +376,12 @@
         select.disabled = true;
         select.setAttribute("aria-busy", "true");
         select.replaceChildren(new Option("Cargando vendedores…", ""));
-        send(sellerForm, "edificio-sellers", "Cargando vendedores", 20000, function () {
-          showSellerError("No llegó respuesta al cargar los vendedores.");
+        if (canAssignSupervisor) {
+          supervisorChoice.disabled = true;
+          supervisorChoice.replaceChildren(new Option("Cargando supervisores…", ""));
+        }
+        send(sellerForm, "edificio-sellers", "Cargando opciones de Auditoría", 20000, function () {
+          showSellerError("No llegó respuesta al cargar las opciones de Auditoría.");
         });
       }
 
@@ -533,6 +549,17 @@
           showSellerError(!data.success && typeof data.message === "string"
             ? data.message : "No se encontraron vendedores de Edificios.");
           return;
+        }
+
+        if (canAssignSupervisor) {
+          const supervisors = data.record.supervisoresAuditoria;
+          if (!Array.isArray(supervisors) || !supervisors.length) {
+            showSellerError("No se pudieron cargar los supervisores. Revisá que Apps Script esté actualizado.");
+            return;
+          }
+          supervisorChoice.replaceChildren(new Option("Seleccionar supervisor", ""));
+          supervisors.forEach(function (name) { supervisorChoice.append(new Option(name, name)); });
+          supervisorChoice.disabled = false;
         }
 
         select.replaceChildren(new Option("Seleccionar vendedor", ""));

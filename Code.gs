@@ -253,7 +253,11 @@ function saveBuildingAudit_(parameters, actor) {
     return respond(false, "Tu rol no tiene acceso a Auditoría.");
   }
 
-  const supervisor = String(actor.nombre || "").trim() || String(actor.usuario || "").trim();
+  const canAssignSupervisor = normalizeUserRole_(actor.rol) !== "Supervisor";
+  const supervisor = canAssignSupervisor ? String(parameters.supervisor || "").trim() :
+    String(actor.nombre || "").trim() || String(actor.usuario || "").trim();
+  if (!supervisor) return respond(false, "Seleccioná un supervisor.");
+
   const seller = String(parameters.vendedor || "").trim();
   const buildingId = String(parameters.idEdificio || "").trim();
   const buildingCounts = ["torres", "pisos", "deptos"].map(function (key) {
@@ -274,7 +278,7 @@ function saveBuildingAudit_(parameters, actor) {
     };
   });
 
-  if (!supervisor || !seller || !/^[a-f0-9]{32}$/.test(requestId) ||
+  if (!seller || !/^[a-f0-9]{32}$/.test(requestId) ||
       sections.some(function (section) { return !/^[1-5]$/.test(section.rating); })) {
     return respond(false, "Seleccioná un vendedor y una calificación de 1 a 5 en cada sección.");
   }
@@ -290,6 +294,9 @@ function saveBuildingAudit_(parameters, actor) {
   }), ["ID EDIFICIO", "EDIFICIO", "TORRES", "PISOS", "DEPTOS"]);
   const lock = LockService.getScriptLock();
   try {
+    if (canAssignSupervisor && !readSellers("Supervisor").includes(supervisor)) {
+      return respond(false, "Seleccioná un supervisor disponible.");
+    }
     if (!readSellers("Edificios").includes(seller)) {
       return respond(false, "Seleccioná un vendedor de Edificios disponible.");
     }
@@ -1103,6 +1110,13 @@ function getSellers(parameters) {
     const role = normalizeUserRole_(requestedRole);
     if (requestedRole && !role) throw new Error("El rol solicitado no es válido.");
     const options = { rolVendedor: role };
+    if (role === "Edificios" && parameters.opcionesAuditoria === "supervisores") {
+      const actor = getAuthSession(parameters.sessionToken);
+      if (!actor || !["Gerencia", "Backoffice"].includes(normalizeUserRole_(actor.rol))) {
+        return submitResponse(false, "Tu rol no puede seleccionar un supervisor en Auditoría.", "auth-forbidden");
+      }
+      options.supervisoresAuditoria = readSellers("Supervisor");
+    }
     const formOptions = role === "Edificios" ? parameters.opcionesEdificioNuevo : "";
     if (formOptions === "supervisores" || formOptions === "todos") {
       options.supervisores = Array.from(new Set(readBuildingSupervisorNames_().values())).sort(function (a, b) {

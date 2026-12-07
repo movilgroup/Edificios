@@ -73,7 +73,7 @@ const api = new Function("SpreadsheetApp", "LockService", "console", code + "\n"
   '  full: { usuario: "other-full", rol: "Full" },',
   '  externos: { usuario: "other-external", rol: "Externos" }',
   '})[token] || null;',
-  'readSellers = role => { if (role !== "Edificios") throw new Error("Wrong roster"); return ["Vendedor A"]; };',
+  'readSellers = role => ({ Edificios: ["Vendedor A"], Supervisor: ["Supervisor A", "Supervisor B"] })[role] || [];',
   'getBuildingReadSheet_ = book => book.sheet;',
   'submitResponse = (success, message, type, results, record) => ({ success, message, type, record });',
   'return { doPost, HEADERS };'
@@ -129,6 +129,15 @@ for (const role of ["supervisor", "gerencia", "backoffice"]) {
   assert.equal(response.success, true, role + " can load the audit seller list");
   assert.deepEqual(response.record, { rolVendedor: "Edificios" });
 }
+for (const role of ["gerencia", "backoffice"]) {
+  const options = { action: "obtenerVendedores", rolVendedor: "Edificios", opcionesAuditoria: "supervisores" };
+  const response = request({ sessionToken: role, ...options });
+  assert.deepEqual(response.record.supervisoresAuditoria, ["Supervisor A", "Supervisor B"]);
+  assert.equal(request({ sessionToken: role, supervisor: "" }).success, false);
+  assert.equal(request({ sessionToken: role, supervisor: "Nombre no permitido" }).success, false);
+}
+assert.equal(request({ sessionToken: "supervisor", action: "obtenerVendedores", rolVendedor: "Edificios",
+  opcionesAuditoria: "supervisores" }).type, "auth-forbidden");
 assert.equal(request({ vendedor: "No registrado" }).success, false);
 assert.equal(request({ idEdificio: "99" }).success, false);
 assert.equal(request({ idEdificio: "" }).success, false);
@@ -168,14 +177,14 @@ assert.equal(flushes, 1);
 rows[0] = extendedHeaders.slice(0, 14);
 rows[1] = rows[1].slice(0, 14);
 const previousAudit = rows[1].slice();
-assert.equal(request({ sessionToken: "gerencia", observaciones: "", deptos: "", solicitud: "00000000000000000000000000000002" }).success, true);
+assert.equal(request({ sessionToken: "gerencia", supervisor: "Supervisor A", observaciones: "", deptos: "", solicitud: "00000000000000000000000000000002" }).success, true);
 assert.deepEqual(rows[0], extendedHeaders, "Existing tabs receive the additional columns");
 assert.deepEqual(rows[1], previousAudit, "Existing audit data and request ID are unchanged");
-assert.equal(rows[2][1], "'audit-manager");
+assert.equal(rows[2][1], "'Supervisor A");
 assert.equal(rows[2][4], "");
 assert.equal(rows[2][18], "", "Unknown counts can be left blank");
-assert.equal(request({ sessionToken: "backoffice", solicitud: "00000000000000000000000000000003" }).success, true);
-assert.equal(rows[3][1], "'Nombre de Backoffice");
+assert.equal(request({ sessionToken: "backoffice", supervisor: " Supervisor B ", solicitud: "00000000000000000000000000000003" }).success, true);
+assert.equal(rows[3][1], "'Supervisor B");
 assert.equal(locked, false);
 
 assert.doesNotThrow(() => new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]));
@@ -189,8 +198,12 @@ for (const key of ["Negociacion", "Cierre", "Seguimiento", "Planificacion"]) {
 assert.match(html, /<dialog id="registration-success"[\s\S]*Carga exitosa/);
 assert.match(html, /id="audit-menu"[^>]*href="index\.html\?modulo=edificios"/);
 assert.match(html, /id="audit-clear" type="reset"/);
+assert.match(html, /id="audit-submit"[^>]*>[^<]+<\/button>\s*<div class="audit-actions">\s*<a id="audit-menu"[\s\S]*<button id="audit-clear"/);
+assert.equal([...html.matchAll(/type="submit"/g)].length, 1);
 assert.match(html, /<footer class="site-footer">/);
-assert.match(html, /id="audit-submit-mobile"[\s\S]*id="audit-supervisor"[\s\S]*id="audit-sellers"[\s\S]*id="audit-building-query"[\s\S]*id="audit-building-id" type="hidden" name="idEdificio"/);
+assert.match(html, /<select id="audit-supervisor-choice" name="supervisor" required hidden disabled>/);
+assert.match(html, /name="opcionesAuditoria"/);
+assert.match(html, /id="audit-supervisor"[\s\S]*id="audit-sellers"[\s\S]*id="audit-building-query"[\s\S]*id="audit-building-id" type="hidden" name="idEdificio"/);
 assert.match(html, /class="audit-counts"[\s\S]*type="number" name="torres"[\s\S]*type="number" name="pisos"[\s\S]*type="number" name="deptos"/);
 assert.match(html, /name="action" value="buscarEdificios"[\s\S]*name="criterio" value="nombre"/);
 assert.doesNotMatch(html, /name="(?:fecha|hora)"/);
