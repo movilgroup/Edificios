@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-rol-desktop"></script>
+  <script src="auth.js?v=20261207-appscript-seguimiento"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -170,9 +170,11 @@
       #dashboard-building-seller option { background: #242424; }
       #dashboard-building-clear-date { border: 1px solid #666; border-radius: 8px; background: #333; color: #fff; padding: 8px; font: inherit; cursor: pointer; }
       #dashboard-building-date-status { margin: 10px 0 0; color: #bbb; font-size: calc(14px - var(--desktop-font-reduction, 0px)); line-height: 1.5; }
-      .building-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+      .building-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
       .building-shortcuts a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px; border-radius: 14px; background: #d72d32; color: #fff; text-decoration: none; }
       .building-shortcuts a:hover { background: #e13a3f; }
+      .building-shortcuts .menu-audit { background: #d4af37; color: #18130a; }
+      .building-shortcuts .menu-audit:hover { background: #e5c45d; }
       main > nav > a:is([data-menu-icon="nuevo"], [data-menu-icon="comercial"]),
       .building-shortcuts a[data-menu-icon="nuevo"] { background: #218739; }
       main > nav > a:is([data-menu-icon="nuevo"], [data-menu-icon="comercial"]):hover,
@@ -628,7 +630,11 @@
         <p id="dashboard-building-status" role="status" aria-live="polite"></p>
         <button id="dashboard-building-retry" class="logout-button" type="button" hidden>Reintentar</button>
       </section>
-      <div class="building-shortcuts"><a href="Consulta.html" data-menu-icon="buscar">Consulta / Visita</a><a href="EdificioNuevo.html" data-menu-icon="nuevo">Edificio Nuevo</a></div>
+      <div class="building-shortcuts">
+        <a href="Consulta.html" data-menu-icon="buscar">Consulta / Visita</a>
+        <a href="EdificioNuevo.html" data-menu-icon="nuevo">Edificio Nuevo</a>
+        <a class="menu-audit" href="Auditoria.html" data-menu="edificios" data-required-role="Supervisor" hidden>Auditoría</a>
+      </div>
     </div>
 
     <section id="terrain-dashboard" aria-label="Resumen de Externos">

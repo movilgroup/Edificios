@@ -9,13 +9,16 @@ const sheet = {
   getName: () => 'Ficha',
   getLastColumn: () => currentHeaders.length,
   getLastRow: () => saved.length + 1,
+  getMaxColumns: () => currentHeaders.length,
   insertColumnAfter(column) { currentHeaders.splice(column, 0, ''); },
+  insertColumnsAfter(column, count) { currentHeaders.splice(column, 0, ...Array(count).fill('')); },
   appendRow(row) { saved.push(row); },
   getRange(row, column) {
     return {
       getDisplayValues: () => [currentHeaders.slice()],
       setNumberFormat(format) { assert.equal(column, 1); assert.equal(format, 'dd/MM/yyyy HH:mm:ss'); },
-      setValue(value) { assert.equal(row, 1); currentHeaders[column - 1] = value; }
+      setValue(value) { assert.equal(row, 1); currentHeaders[column - 1] = value; },
+      setValues([values]) { assert.equal(row, 1); values.forEach((value, index) => { currentHeaders[column - 1 + index] = value; }); }
     };
   },
   clearContents() { throw new Error('Migration must not clear records'); },
@@ -36,7 +39,7 @@ const api = new Function('SpreadsheetApp', 'LockService', source + `
   createUniqueId = () => 7;
   submitResponse = (success, message, type, results, record) => ({success, message, type, results, record});
   return {doPost, getBuildingData, saveEdificioNuevo, ensureSheetSchema, getBuildingReadSheet_, HEADERS,
-    HEADERS_WITHOUT_SUPERVISOR, HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
+    HEADERS_WITHOUT_MODIFICATION_DETAILS, HEADERS_WITHOUT_SUPERVISOR, HEADERS_WITHOUT_CROSS_STREET, HEADERS_WITHOUT_OUT_OF_ZONE, HEADERS_WITHOUT_EDIT_OBSERVATIONS, PROJECT_TYPES};
 `)(
   { openById: () => spreadsheet, flush() { flushes += 1; } },
   { getScriptLock: () => ({ waitLock() { lockAcquisitions += 1; }, hasLock: () => true, releaseLock() {} }) }
@@ -63,7 +66,14 @@ api.ensureSheetSchema(spreadsheet);
 assert.deepEqual(currentHeaders, api.HEADERS, 'Cross street is appended without shifting existing columns');
 currentHeaders = api.HEADERS_WITHOUT_SUPERVISOR.slice();
 api.ensureSheetSchema(spreadsheet);
-assert.deepEqual(currentHeaders, [...api.HEADERS_WITHOUT_SUPERVISOR, 'SUPERVISOR'], 'Supervisor is appended to the current schema');
+assert.deepEqual(currentHeaders, api.HEADERS, 'Supervisor and both last-modification columns are appended');
+for (const existingColumnCount of [0, 1, 2, 5]) {
+  const previous = api.HEADERS.slice(0, api.HEADERS_WITHOUT_MODIFICATION_DETAILS.length + existingColumnCount);
+  currentHeaders = previous.slice();
+  api.ensureSheetSchema(spreadsheet);
+  assert.deepEqual(currentHeaders, api.HEADERS, 'Previously deployed and partially migrated schemas are upgraded');
+  assert.deepEqual(currentHeaders.slice(0, previous.length), previous, 'Existing columns retain their positions');
+}
 
 const parameters = { vendedor: 'Test', nombreEdificio: 'Prueba', tipoProyecto: api.PROJECT_TYPES[0], calle: 'Calle', altura: '100', torres: '0', pisos: '0', deptos: '0', presenciaCompetencia: 'No', telefono: '0981-123456' };
 assert.equal(api.getBuildingData(parameters).ventaFueraZona, 'No');

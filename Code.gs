@@ -29,6 +29,9 @@ const FOLLOW_UP_HEADERS = FOLLOW_UP_FIELDS.map(function (field) {
 const FOLLOW_UP_DATE_HEADERS = FOLLOW_UP_FIELDS.map(function (field) {
   return field.header + " - FECHA MODIFICACION";
 });
+const FOLLOW_UP_AUTHOR_HEADERS = FOLLOW_UP_FIELDS.map(function (field) {
+  return field.header + " - USUARIO MODIFICACION";
+});
 const VISIT_COUNT_HEADER = "CANT VISITAS";
 const EDIT_EXTRA_HEADERS = ["ACRONIMO", "TEXTO ACRONIMO", "FECHA PROXIMA VISITA"];
 const MANAGEMENT_HEADER = "GESTION REALIZADA";
@@ -96,7 +99,10 @@ const HEADERS_WITHOUT_SUPERVISOR = [
   "VENTA FUERA DE ZONA",
   "CALLE TRANSVERSAL"
 ];
-const HEADERS = [...HEADERS_WITHOUT_SUPERVISOR, "SUPERVISOR"];
+const HEADERS_WITHOUT_MODIFICATION_DETAILS = [...HEADERS_WITHOUT_SUPERVISOR, "SUPERVISOR"];
+const LAST_BUILDING_EDIT_HEADER = "ULTIMA EDICION - FECHA HORA Y USUARIO";
+const LAST_BUILDING_FOLLOW_UP_HEADER = "ULTIMO SEGUIMIENTO - FECHA HORA Y USUARIO";
+const HEADERS = [...HEADERS_WITHOUT_MODIFICATION_DETAILS, LAST_BUILDING_EDIT_HEADER, LAST_BUILDING_FOLLOW_UP_HEADER, ...FOLLOW_UP_AUTHOR_HEADERS];
 const HEADERS_WITHOUT_CROSS_STREET = HEADERS_WITHOUT_SUPERVISOR.filter(function (header) {
   return header !== "CALLE TRANSVERSAL";
 });
@@ -199,7 +205,8 @@ const LEGACY_SCHEMAS = [
 function doPost(event) {
   const parameters = event && event.parameter ? event.parameter : {};
   if (parameters.action === "login") return login(parameters);
-  if (!getAuthSession(parameters.sessionToken)) {
+  const actor = getAuthSession(parameters.sessionToken);
+  if (!actor) {
     return submitResponse(false, "La sesión venció. Ingresá nuevamente.", "auth-required");
   }
   if (parameters.action === "logout") {
@@ -224,10 +231,10 @@ function doPost(event) {
     return doGet(event);
   }
   if (parameters.action === "consulta") {
-    return saveConsulta(parameters);
+    return saveConsulta(parameters, actor);
   }
   if (parameters.action === "editarEdificio") {
-    return updateEdificio(parameters);
+    return updateEdificio(parameters, actor);
   }
   return saveEdificioNuevo(parameters);
 }
@@ -1203,8 +1210,9 @@ function searchBuildings(parameters) {
         }).filter(function (contact) {
           return contact.nombre || contact.cargo || contact.telefono || contact.correo;
         });
-        FOLLOW_UP_FIELDS.forEach(function (field) {
+        FOLLOW_UP_FIELDS.forEach(function (field, index) {
           result[field.parameter] = row[HEADERS.indexOf(field.header)].trim();
+          if (!isListing) result[field.parameter + "ModificadoPor"] = row[HEADERS.indexOf(FOLLOW_UP_AUTHOR_HEADERS[index])].trim();
         });
         results.push(result);
       }
@@ -1267,16 +1275,22 @@ function getBuildingForEdit(parameters) {
   }
 }
 
-function incrementBuildingVisit(sheet, rowNumber) {
-  const visitCountColumn = HEADERS.indexOf(VISIT_COUNT_HEADER) + 1;
-  const visitCountCell = sheet.getRange(rowNumber, visitCountColumn);
-  const currentVisitCountValue = visitCountCell.getValue();
-  const currentVisitCount = currentVisitCountValue === "" ? 0 : Number(currentVisitCountValue);
-  if (!Number.isSafeInteger(currentVisitCount) ||
-      currentVisitCount < 0 ||
+function saveBuildingChange_(sheet, rowNumber, actor, timeZone, modificationHeader, writeChanges) {
+  const username = String(actor.usuario || "").trim();
+  if (!username) throw new Error("No se pudo identificar al usuario de la modificación.");
+
+  const visitCountCell = sheet.getRange(rowNumber, HEADERS.indexOf(VISIT_COUNT_HEADER) + 1);
+  const currentValue = visitCountCell.getValue();
+  const currentVisitCount = currentValue === "" ? 0 : Number(currentValue);
+  if (!Number.isSafeInteger(currentVisitCount) || currentVisitCount < 0 ||
       !Number.isSafeInteger(currentVisitCount + 1)) {
     throw new Error("El contador de visitas del edificio no es un entero no negativo válido.");
   }
+
+  const modifiedAt = new Date();
+  const modification = formatRecordDate_(modifiedAt, timeZone) + " — " + username;
+  writeChanges(modifiedAt);
+  sheet.getRange(rowNumber, HEADERS.indexOf(modificationHeader) + 1).setValue(modification);
   visitCountCell.setValue(currentVisitCount + 1);
 }
 
@@ -1331,12 +1345,15 @@ function getBuildingTechnicalSheet(parameters) {
       ventaFueraZona: getValue("VENTA FUERA DE ZONA") || "No",
       acronimo: getValue("ACRONIMO") || "Sin Verificar",
       acronimoTexto: getValue("TEXTO ACRONIMO"),
-      observacionesEdicion: getValue(EDIT_OBSERVATIONS_HEADER)
+      observacionesEdicion: getValue(EDIT_OBSERVATIONS_HEADER),
+      ultimaEdicion: getValue(LAST_BUILDING_EDIT_HEADER),
+      ultimoSeguimiento: getValue(LAST_BUILDING_FOLLOW_UP_HEADER)
     };
     const modificationDates = sheet.getRange(rowNumber, HEADERS.indexOf(FOLLOW_UP_DATE_HEADERS[0]) + 1,
       1, FOLLOW_UP_DATE_HEADERS.length).getValues()[0];
     FOLLOW_UP_FIELDS.forEach(function (field, index) {
       record[field.parameter] = getValue(field.header);
+      record[field.parameter + "ModificadoPor"] = getValue(FOLLOW_UP_AUTHOR_HEADERS[index]);
       const modifiedAt = modificationDates[index];
       record[field.parameter + "Modificado"] = formatRecordDate_(modifiedAt, spreadsheet.getSpreadsheetTimeZone());
     });
@@ -1559,7 +1576,10 @@ function saveEdificioNuevo(parameters) {
       "",
       building.ventaFueraZona,
       safeSheetText(building.calleTransversal),
-      safeSheetText(supervisor)
+      safeSheetText(supervisor),
+      "",
+      "",
+      ...FOLLOW_UP_AUTHOR_HEADERS.map(function () { return ""; })
     ]);
     sheet.getRange(sheet.getLastRow(), HEADERS.indexOf("FECHA") + 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
 
@@ -1575,7 +1595,7 @@ function saveEdificioNuevo(parameters) {
   }
 }
 
-function updateEdificio(parameters) {
+function updateEdificio(parameters, actor) {
   const id = String(parameters.idEdificio || "").trim();
   const tracking = getTrackingData(parameters);
   const trackingValidationMessage = validateTrackingData(tracking);
@@ -1604,7 +1624,8 @@ function updateEdificio(parameters) {
     const managementColumn = HEADERS.indexOf(MANAGEMENT_HEADER) + 1;
     const currentManagement = sheet.getRange(rowNumber, managementColumn).getDisplayValue().trim();
     const nextVisitRange = sheet.getRange(rowNumber, HEADERS.indexOf("FECHA PROXIMA VISITA") + 1);
-    const currentNextVisit = normalizeNextVisit_(nextVisitRange.getValue(), spreadsheet.getSpreadsheetTimeZone());
+    const timeZone = spreadsheet.getSpreadsheetTimeZone();
+    const currentNextVisit = normalizeNextVisit_(nextVisitRange.getValue(), timeZone);
     const nextVisitChanged = tracking.fechaProximaVisita !== currentNextVisit;
     if (nextVisitChanged && tracking.fechaProximaVisita && !tracking.fechaProximaVisita.includes("T")) {
       return submitResponse(false, "Ingresá la hora de próxima visita.");
@@ -1625,19 +1646,20 @@ function updateEdificio(parameters) {
         return value !== String(updatedTrackingValues[index] === null ? "" : updatedTrackingValues[index]).trim();
       });
 
-    sheet.getRange(rowNumber, observationsColumn).setValue(safeSheetText(observaciones));
-    sheet.getRange(rowNumber, managementColumn).setValue(safeSheetText(tracking.gestionRealizada));
-    if (nextVisitChanged) nextVisitRange.setNumberFormat("@").setValue(tracking.fechaProximaVisita);
-    sheet.getRange(rowNumber, trackingColumn, 1, 6).setValues([[
-      tracking.cableado,
-      tracking.puntoBonificado,
-      safeSheetText(tracking.pisoCaja),
-      tracking.puertosLibres,
-      tracking.acronimo,
-      safeSheetText(tracking.acronimoTexto)
-    ]]);
     if (hasChanges) {
-      incrementBuildingVisit(sheet, rowNumber);
+      saveBuildingChange_(sheet, rowNumber, actor, timeZone, LAST_BUILDING_EDIT_HEADER, function () {
+        sheet.getRange(rowNumber, observationsColumn).setValue(safeSheetText(observaciones));
+        sheet.getRange(rowNumber, managementColumn).setValue(safeSheetText(tracking.gestionRealizada));
+        if (nextVisitChanged) nextVisitRange.setNumberFormat("@").setValue(tracking.fechaProximaVisita);
+        sheet.getRange(rowNumber, trackingColumn, 1, 6).setValues([[
+          tracking.cableado,
+          tracking.puntoBonificado,
+          safeSheetText(tracking.pisoCaja),
+          tracking.puertosLibres,
+          tracking.acronimo,
+          safeSheetText(tracking.acronimoTexto)
+        ]]);
+      });
     }
 
     SpreadsheetApp.flush();
@@ -1658,7 +1680,7 @@ function getContactValues(value) {
     .map(function (contactValue) { return contactValue.trim(); });
 }
 
-function saveConsulta(parameters) {
+function saveConsulta(parameters, actor) {
   const id = String(parameters.idEdificio || "").trim();
   const followUpValues = FOLLOW_UP_FIELDS.map(function (field) {
     return String(parameters[field.parameter] || "").trim();
@@ -1690,18 +1712,19 @@ function saveConsulta(parameters) {
     const hasChanges = currentFollowUpValues.some(function (value, index) {
       return value !== followUpValues[index];
     });
-    sheet.getRange(rowNumber, firstFollowUpColumn, 1, followUpValues.length)
-      .setValues([followUpValues]);
     if (hasChanges) {
-      const modifiedAt = new Date();
-      currentFollowUpValues.forEach(function (value, index) {
-        if (value !== followUpValues[index]) {
-          sheet.getRange(rowNumber, HEADERS.indexOf(FOLLOW_UP_DATE_HEADERS[index]) + 1)
-            .setValue(modifiedAt)
-            .setNumberFormat("dd/MM/yyyy HH:mm:ss");
-        }
+      saveBuildingChange_(sheet, rowNumber, actor, spreadsheet.getSpreadsheetTimeZone(), LAST_BUILDING_FOLLOW_UP_HEADER, function (modifiedAt) {
+        const author = userSheetText_(String(actor.nombre || "").trim() || String(actor.usuario).trim());
+        currentFollowUpValues.forEach(function (value, index) {
+          if (value !== followUpValues[index]) {
+            sheet.getRange(rowNumber, HEADERS.indexOf(FOLLOW_UP_DATE_HEADERS[index]) + 1)
+              .setValue(modifiedAt)
+              .setNumberFormat("dd/MM/yyyy HH:mm:ss");
+            sheet.getRange(rowNumber, HEADERS.indexOf(FOLLOW_UP_AUTHOR_HEADERS[index]) + 1).setValue(author);
+          }
+        });
+        sheet.getRange(rowNumber, firstFollowUpColumn, 1, followUpValues.length).setValues([followUpValues]);
       });
-      incrementBuildingVisit(sheet, rowNumber);
     }
 
     SpreadsheetApp.flush();
@@ -1745,10 +1768,20 @@ function ensureSheetSchema(spreadsheet, readOnly) {
   }
   if (readOnly) return null;
 
+  const firstModificationColumn = HEADERS_WITHOUT_MODIFICATION_DETAILS.length;
+  if (currentHeaders.length >= firstModificationColumn && currentHeaders.length < HEADERS.length &&
+      sameHeaders(currentHeaders, HEADERS.slice(0, currentHeaders.length))) {
+    const extraColumns = HEADERS.length - sheet.getMaxColumns();
+    if (extraColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), extraColumns);
+    const missingHeaders = HEADERS.slice(currentHeaders.length);
+    sheet.getRange(1, currentHeaders.length + 1, 1, missingHeaders.length).setValues([missingHeaders]);
+    return sheet;
+  }
+
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_SUPERVISOR)) {
     sheet.insertColumnAfter(currentHeaders.length);
     sheet.getRange(1, currentHeaders.length + 1).setValue("SUPERVISOR");
-    return sheet;
+    return ensureSheetSchema(spreadsheet);
   }
 
   if (sameHeaders(currentHeaders, HEADERS_WITHOUT_CROSS_STREET)) {

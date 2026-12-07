@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261205-rol-desktop"></script>
+  <script src="auth.js?v=20261207-appscript-seguimiento"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -223,6 +223,8 @@
       display: none;
     }
 
+    .follow-up-author { color: #bbb; margin-top: -0.5rem; overflow-wrap: anywhere; }
+
     #consultation-details[hidden] {
       display: none;
     }
@@ -278,7 +280,7 @@
 
     #search-results .building-card .actions {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .building-card .actions > button {
@@ -287,15 +289,8 @@
       text-align: center;
     }
 
-    .building-card .actions > button:last-child {
-      grid-column: 1 / -1;
-      justify-self: center;
-      width: calc((100% - 0.75rem) / 2);
-    }
-
     @media (max-width: 1023px) {
       #search-results .building-card .actions {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.5rem;
       }
 
@@ -305,11 +300,6 @@
         justify-content: center;
         padding: 0.65rem 0.25rem;
         font-size: clamp(0.6875rem, 3vw, 0.875rem);
-      }
-
-      #search-results .building-card .actions > button:last-child {
-        grid-column: auto;
-        width: 100%;
       }
     }
 
@@ -432,10 +422,9 @@
     .sheet-section.sheet-state dl {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .sheet-state .sheet-full { grid-column: 1 / -1; }
+    .sheet-section .sheet-full { grid-column: 1 / -1; }
     .sheet-general dl > div { grid-column: span 3; }
     .sheet-general dl > .sheet-stat { grid-column: span 2; }
-    .sheet-general dl > .sheet-full { grid-column: 1 / -1; }
     .sheet-stat dd { font-size: calc(1.25rem - var(--desktop-font-reduction, 0px)); font-weight: bold; }
     .sheet-visits {
       border-top: 1px solid #414141;
@@ -676,46 +665,52 @@
       <fieldset id="consultation-details" disabled hidden>
         <legend id="tracking-building-name">Edificio</legend>
         <label for="nota-autorizacion">Nota de autorización</label>
-        <select id="nota-autorizacion" name="notaAutorizacion" data-follow-up required>
+        <select id="nota-autorizacion" name="notaAutorizacion" data-follow-up required aria-describedby="nota-autorizacion-autor">
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
+        <small id="nota-autorizacion-autor" class="follow-up-author" hidden></small>
 
         <label for="relevamiento-tecnica">Relevamiento técnica</label>
-        <select id="relevamiento-tecnica" name="relevamientoTecnica" data-follow-up required>
+        <select id="relevamiento-tecnica" name="relevamientoTecnica" data-follow-up required aria-describedby="relevamiento-tecnica-autor">
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
+        <small id="relevamiento-tecnica-autor" class="follow-up-author" hidden></small>
 
         <label for="instalacion-caja">Instalación de caja</label>
-        <select id="instalacion-caja" name="instalacionCaja" data-follow-up required>
+        <select id="instalacion-caja" name="instalacionCaja" data-follow-up required aria-describedby="instalacion-caja-autor">
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
+        <small id="instalacion-caja-autor" class="follow-up-author" hidden></small>
 
         <label for="permisos-acciones">Permisos acciones</label>
-        <select id="permisos-acciones" name="permisosAcciones" data-follow-up required>
+        <select id="permisos-acciones" name="permisosAcciones" data-follow-up required aria-describedby="permisos-acciones-autor">
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
+        <small id="permisos-acciones-autor" class="follow-up-author" hidden></small>
 
         <label for="acciones-comerciales">Acciones comerciales</label>
-        <select id="acciones-comerciales" name="accionesComerciales" data-follow-up required>
+        <select id="acciones-comerciales" name="accionesComerciales" data-follow-up required aria-describedby="acciones-comerciales-autor">
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
+        <small id="acciones-comerciales-autor" class="follow-up-author" hidden></small>
 
         <label for="ventas">Ventas</label>
-        <select id="ventas" name="ventas" data-follow-up required>
+        <select id="ventas" name="ventas" data-follow-up required aria-describedby="ventas-autor">
           <option value="">Seleccionar</option>
           <option value="Si">Si</option>
           <option value="No">No</option>
         </select>
+        <small id="ventas-autor" class="follow-up-author" hidden></small>
 
         <button id="submit-button" type="submit">Confirmar Acción</button>
         <button id="tracking-menu" type="button">Menu</button>
@@ -896,7 +891,7 @@
           ["Tipo de Proyecto", "tipoProyecto"],
           ["Coordenadas", "coordenadas"], ["Torres", "torres"],
           ["Pisos", "pisos"], ["Lotes", "lotes"],
-          ["Cantidad de visitas", "cantidadVisitas"]
+          ["Cantidad de visitas", "cantidadVisitas"], ["Última edición", "ultimaEdicion"]
         ]],
         ["Contactos", [
           ["Administrador", "administrador"], ["Cargo", "cargo"],
@@ -915,7 +910,8 @@
         ["Seguimiento", [
           ["Nota de autorización", "notaAutorizacion"], ["Relevamiento técnico", "relevamientoTecnica"],
           ["Instalación de caja", "instalacionCaja"], ["Permisos de acciones", "permisosAcciones"],
-          ["Acciones comerciales", "accionesComerciales"], ["Ventas", "ventas"]
+          ["Acciones comerciales", "accionesComerciales"], ["Ventas", "ventas"],
+          ["Último cambio en Seguimiento", "ultimoSeguimiento"]
         ]],
         ["Observaciones", [["Venta fuera de zona", "ventaFueraZona"], ["Registro inicial", "observaciones"], ["Edición", "observacionesEdicion"]]]
       ];
@@ -968,6 +964,7 @@
           if (["torres", "pisos", "lotes"].includes(field[1])) entry.className = "sheet-stat";
           if (["vendedor", "supervisor", "fecha", "coordenadas"].includes(field[1])) entry.className = "sheet-full";
           if (field[1] === "cantidadVisitas") entry.className = "sheet-full sheet-visits";
+          if (["ultimaEdicion", "ultimoSeguimiento"].includes(field[1])) entry.className = "sheet-full";
           if (sectionData[0] === "Estado" && field[1] === "gestionRealizada") entry.className = "sheet-full";
           const term = document.createElement("dt");
           const description = document.createElement("dd");
@@ -981,11 +978,13 @@
           } else {
             description.textContent = value === undefined || value === null || value === "" ? "—" : String(value);
           }
-          if (sectionData[0] === "Seguimiento") {
+          if (sectionData[0] === "Seguimiento" && field[1] !== "ultimoSeguimiento") {
             description.className = "sheet-follow-up-value";
             const modifiedAt = document.createElement("span");
             modifiedAt.className = "sheet-modified-at";
-            modifiedAt.textContent = record[field[1] + "Modificado"] || "Sin fecha registrada";
+            const date = record[field[1] + "Modificado"] || "Sin fecha registrada";
+            const author = record[field[1] + "ModificadoPor"];
+            modifiedAt.textContent = author ? date + " · Modificado por: " + author : date;
             modifiedAt.title = "Última modificación";
             description.append(modifiedAt);
           }
@@ -1090,6 +1089,10 @@
           followUpFields.forEach(function (field) {
             field.value = building[field.name] || "";
             originalFollowUp[field.name] = field.value;
+            const author = building[field.name + "ModificadoPor"];
+            const authorDetails = document.getElementById(field.id + "-autor");
+            authorDetails.textContent = author ? "Modificado por: " + author : "";
+            authorDetails.hidden = !author;
             field.classList.toggle("has-selection", Boolean(field.value));
           });
           buildingSearchMenu.hidden = true;

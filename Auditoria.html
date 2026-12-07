@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>Auditoría</title>
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
+  <script src="auth.js?v=20261207-appscript-seguimiento"></script>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #111; color: #f5f5f5; font-family: Arial, sans-serif; }
+    main { max-width: 760px; padding: 24px; }
+    h1 { margin: 0 0 20px; font-size: 24px; }
+    .audit-options { display: grid; gap: 12px; padding: 20px; border: 1px solid #3c3c3c; border-radius: 14px; background: #1b1b1b; }
+    .audit-options select, .audit-options button {
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid #777;
+      border-radius: 8px;
+      background: #292929;
+      color: #f5f5f5;
+      font: inherit;
+    }
+    .audit-options select { width: 100%; }
+    .audit-options :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    #audit-sellers-status { margin: 0; color: #ccc; }
+    #audit-sellers-status:empty { display: none; }
+    .audit-options button { justify-self: start; cursor: pointer; }
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      background: #000;
+    }
+    .logo-loader { position: relative; width: min(180px, 60vw); }
+    .logo-loader img { display: block; width: 100%; }
+    .logo-base { filter: grayscale(100%) brightness(.5); }
+    .logo-fill { position: absolute; inset: 0; animation: audit-logo-fill 1.8s ease-in-out infinite; }
+    @keyframes audit-logo-fill {
+      from { clip-path: inset(100% 0 0); }
+      to { clip-path: inset(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .logo-fill { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loader" role="status" aria-label="Cargando vendedores" hidden>
+    <div class="logo-loader" aria-hidden="true">
+      <img class="logo-base" src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="">
+      <img class="logo-fill" src="https://i.postimg.cc/prB8Q5s6/logo-claro.png" alt="">
+    </div>
+  </div>
+  <main>
+    <h1>Auditoría</h1>
+    <div class="audit-options">
+      <label for="audit-sellers">Vendedores</label>
+      <select id="audit-sellers" aria-describedby="audit-sellers-status" disabled>
+        <option value="">Cargando vendedores…</option>
+      </select>
+      <p id="audit-sellers-status" role="status"></p>
+      <button id="audit-sellers-retry" type="button" hidden>Reintentar</button>
+    </div>
+    <iframe name="audit-sellers-response" title="Respuesta de vendedores" hidden></iframe>
+    <form id="audit-sellers-form" method="post" target="audit-sellers-response" hidden>
+      <input type="hidden" name="action" value="obtenerVendedores">
+      <input type="hidden" name="rolVendedor" value="Edificios">
+    </form>
+  </main>
+  <script>
+    (function () {
+      const auth = window.edificioAuth;
+      if (!auth.hasRole("Supervisor")) return;
+
+      const loader = document.getElementById("loader");
+      const content = document.querySelector("main");
+      const select = document.getElementById("audit-sellers");
+      const status = document.getElementById("audit-sellers-status");
+      const retry = document.getElementById("audit-sellers-retry");
+      const form = document.getElementById("audit-sellers-form");
+      const frame = document.querySelector('iframe[name="audit-sellers-response"]');
+      let responseTimeout;
+      let loading = false;
+      form.action = auth.endpoint;
+
+      function stopLoading(message) {
+        loading = false;
+        window.clearTimeout(responseTimeout);
+        loader.hidden = true;
+        content.inert = false;
+        select.removeAttribute("aria-busy");
+        status.textContent = message;
+      }
+
+      function showError(message) {
+        select.replaceChildren(new Option("Vendedores no disponibles", ""));
+        stopLoading(message);
+        retry.hidden = false;
+      }
+
+      function loadSellers() {
+        if (!auth.authorizeForm(form)) return;
+        loading = true;
+        loader.hidden = false;
+        content.inert = true;
+        retry.hidden = true;
+        select.disabled = true;
+        select.setAttribute("aria-busy", "true");
+        select.replaceChildren(new Option("Cargando vendedores…", ""));
+        status.textContent = "";
+        responseTimeout = window.setTimeout(function () {
+          showError("No llegó respuesta al cargar los vendedores.");
+        }, 20000);
+        form.submit();
+      }
+
+      window.addEventListener("message", function (event) {
+        if (!loading || !auth.fromFrame(event, frame) || !event.data) return;
+        const data = event.data;
+        if (data.type === "auth-required") {
+          stopLoading("");
+          auth.requireLogin();
+          return;
+        }
+        if (!["edificio-sellers", "auth-forbidden"].includes(data.type)) return;
+
+        const sellers = new Set(Array.isArray(data.results) ? data.results
+          .filter(function (seller) { return typeof seller === "string" && seller.trim(); })
+          .map(function (seller) { return seller.trim(); }) : []);
+        if (!data.success || !data.record || data.record.rolVendedor !== "Edificios" || !sellers.size) {
+          showError(!data.success && typeof data.message === "string"
+            ? data.message : "No se encontraron vendedores de Edificios.");
+          return;
+        }
+
+        select.replaceChildren(new Option("Seleccionar vendedor", ""));
+        sellers.forEach(function (seller) { select.append(new Option(seller, seller)); });
+        select.disabled = false;
+        stopLoading("");
+      });
+
+      retry.addEventListener("click", loadSellers);
+      loadSellers();
+    })();
+  </script>
+</body>
+</html>

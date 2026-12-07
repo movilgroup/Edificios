@@ -12,7 +12,7 @@
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
   let expirationTimer;
-  const endpoint = "https://script.google.com/macros/s/AKfycbywEP0OnD6StijSZV7dpuiVwVymGFBGWVNqUNWXa20qyA5h9WG_83PQ39yO6kh9BxgZ5w/exec";
+  const endpoint = "https://script.google.com/macros/s/AKfycbyWSr-WXR3SNEEPwiWmp2D6IL0DAnLfPOJFfjhCdkHqTp5DgVbHNO7pP2UJLBPDwEEyRw/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
     comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",
@@ -91,7 +91,7 @@
       window.location.replace("index.html");
     }
     if ((/(?:^|\/)(Terrero|Terreno|Externos|Relevamientos|ConsultaTerreno|AccionesComerciales)\.html$/i.test(window.location.pathname) && !hasRole("Externos")) ||
-        (/(?:^|\/)(Dashboard|Usuarios)\.html$/i.test(window.location.pathname) && !hasRole("Supervisor"))) {
+        (/(?:^|\/)(Dashboard|Usuarios|Auditoria)\.html$/i.test(window.location.pathname) && !hasRole("Supervisor"))) {
       document.documentElement.style.visibility = "hidden";
       window.location.replace("index.html");
     }
@@ -263,7 +263,7 @@
       const requestedModule = new URLSearchParams(window.location.search).get("modulo");
       const module = ["terreno", "terrero"].includes(requestedModule) ? "externos" : requestedModule;
       const active = page === "usuarios.html" ? "usuarios"
-        : ["consulta.html", "edificionuevo.html"].includes(page) ? "edificios"
+        : ["consulta.html", "edificionuevo.html", "auditoria.html"].includes(page) ? "edificios"
         : ["relevamientos.html", "consultaterreno.html", "accionescomerciales.html"].includes(page) ? "externos"
         : ["edificios", "externos"].includes(module) ? module : "inicio";
       const navigationItems = hasBothModules ? [
