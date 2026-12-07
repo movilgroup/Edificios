@@ -262,6 +262,44 @@ function isContactPhone_(value) {
   return /^\+?[0-9][0-9() .-]{5,24}$/.test(value) && value.replace(/\D/g, "").length >= 6;
 }
 
+function hasDuplicateExternalRecord_(rows, record, timeZone) {
+  const recordDate = normalizeSearchDate(record[0], timeZone);
+  return rows.some(function (saved) {
+    if (normalizeSearchDate(saved[0], timeZone) !== recordDate) return false;
+    return record.every(function (value, column) {
+      if (column === 0) return true;
+      const stored = String(saved[column] ?? "");
+      const submitted = String(value);
+      // Sheets can consume the leading apostrophe used to force literal text.
+      return stored === submitted || (submitted.startsWith("'") && stored === submitted.slice(1));
+    });
+  });
+}
+
+function assignExternalRecordIds_(sheet, rows, idColumn) {
+  const existing = new Set();
+  let maxId = 0;
+  const missingRows = [];
+  rows.forEach(function (row, index) {
+    const value = row[idColumn - 1] ?? "";
+    if (value === "") {
+      if (row.slice(0, idColumn - 1).some(function (cell) { return cell !== ""; })) missingRows.push(index + 2);
+      return;
+    }
+    const id = parseNonNegativeInteger(value);
+    if (!id || existing.has(id)) throw new Error("Hay IDs de registros inválidos o repetidos.");
+    existing.add(id);
+    maxId = Math.max(maxId, id);
+  });
+  const nextId = maxId + missingRows.length + 1;
+  if (!Number.isSafeInteger(nextId)) throw new Error("No se pudo asignar un ID de registro.");
+  missingRows.forEach(function (row) {
+    maxId += 1;
+    sheet.getRange(row, idColumn).setValue(maxId);
+  });
+  return nextId;
+}
+
 function saveCommercialAction(parameters) {
   const actor = getAuthSession(parameters.sessionToken);
   if (!actor || !hasExternalRole_(actor.rol)) {
@@ -297,35 +335,51 @@ function saveCommercialAction(parameters) {
   }
   const headers = ["FECHA", "VENDEDOR", "SUPERVISOR", "NOMBRE Y APELLIDO", "TIPO DE VIVIENDA",
     "DOMICILIO", "CONTACTO", "EMPRESA ACTUAL", "PLAN ACTUAL", "OBSERVACIONES", "CIUDAD", "LATITUD", "LONGITUD",
-    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS"];
+    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS", "ID"];
   const lock = LockService.getScriptLock();
   try {
     const spreadsheet = SpreadsheetApp.openById(COMMERCIAL_SPREADSHEET_ID);
     const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
     if (!sheet) throw new Error("No se encontró la pestaña de Acciones Comerciales gid=0.");
-    lock.waitLock(30000);
-    if (sheet.getLastRow() === 0) {
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-    } else {
-      const currentHeaders = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-      if (!sameHeaders(currentHeaders.slice(0, 10), headers.slice(0, 10)) ||
-          currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; })) {
-        throw new Error("Los encabezados de Acciones Comerciales no coinciden.");
-      }
-      if (!sameHeaders(currentHeaders, headers)) sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
+    if (!lock.tryLock(30000)) {
+      return submitResponse(false, "La planilla está ocupada. Volvé a intentar en unos segundos.", "commercial-submit");
     }
-    const row = sheet.getLastRow() + 1;
-    sheet.getRange(row, 7).setNumberFormat("@");
-    sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
-    sheet.getRange(row, 1, 1, headers.length).setValues([[
+    const maxColumns = sheet.getMaxColumns();
+    const currentHeaders = sheet.getLastRow()
+      ? sheet.getRange(1, 1, 1, Math.min(maxColumns, headers.length)).getDisplayValues()[0] : [];
+    if (currentHeaders.length && (!sameHeaders(currentHeaders.slice(0, 10), headers.slice(0, 10)) ||
+        currentHeaders.slice(10).some(function (value, index) { return value && value !== headers[index + 10]; }))) {
+      throw new Error("Los encabezados de Acciones Comerciales no coinciden.");
+    }
+    if (maxColumns < headers.length) sheet.insertColumnsAfter(maxColumns, headers.length - maxColumns);
+    if (!currentHeaders.length) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    } else if (!sameHeaders(currentHeaders, headers)) {
+      sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
+    }
+    const record = [
       new Date(), safeSheetText(seller), supervisor, safeSheetText(customer), home,
       safeSheetText(address), userSheetText_(contact), company,
       plan, safeSheetText(text("observaciones")), city, latitude, longitude,
       safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates)
-    ]]);
+    ];
+    const lastRow = sheet.getLastRow();
+    const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+    const id = assignExternalRecordIds_(sheet, rows, headers.length);
+    if (rows.length && hasDuplicateExternalRecord_(rows, record, spreadsheet.getSpreadsheetTimeZone())) {
+      SpreadsheetApp.flush();
+      return submitResponse(false, "Registro ya cargado.", "commercial-submit");
+    }
+    const row = lastRow + 1;
+    const maxRows = sheet.getMaxRows();
+    if (row > maxRows) sheet.insertRowsAfter(maxRows, row - maxRows);
+    sheet.getRange(row, 7).setNumberFormat("@");
+    sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
     sheet.getRange(row, 9).setNumberFormat("#,##0");
     SpreadsheetApp.flush();
-    return submitResponse(true, "Acción comercial registrada correctamente.", "commercial-submit");
+    sheet.getRange(row, 1, 1, headers.length).setValues([[...record, id]]);
+    SpreadsheetApp.flush();
+    return submitResponse(true, "Acción comercial registrada correctamente. ID: " + id + ".", "commercial-submit");
   } catch (error) {
     console.error(error);
     return submitResponse(false, "No se pudo guardar la acción comercial. Revisá la configuración y el acceso a la planilla.", "commercial-submit");
@@ -380,13 +434,18 @@ function saveTerrainSurvey(parameters) {
   const headers = ["FECHA", "VENDEDOR", "NOMBRE Y APELLIDO", "EMPRESA ACTUAL", "TIPO DE SERVICIO",
     "PAGO MENSUAL", "CONTACTO", "DIRECCION", "INTERES DEL CLIENTE", "OBSERVACIONES / RECLAMOS",
     "POSEE DEUDA EN CLARO", "CI DEUDA", "MONTO DEUDA", "CIUDAD", "LATITUD", "LONGITUD",
-    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS", "SUPERVISOR"];
+    "ALTURA", "CALLE TRANSVERSAL", "COORDENADAS", "SUPERVISOR", "ID"];
   const lock = LockService.getScriptLock();
+  let step = "abrir la planilla";
   try {
     const spreadsheet = SpreadsheetApp.openById(TERRAIN_SPREADSHEET_ID);
     const sheet = spreadsheet.getSheets().find(function (candidate) { return candidate.getSheetId() === 0; });
     if (!sheet) throw new Error("No se encontró la pestaña de Relevamientos gid=0.");
-    lock.waitLock(30000);
+    step = "obtener el bloqueo";
+    if (!lock.tryLock(30000)) {
+      return submitResponse(false, "La planilla está ocupada. Volvé a intentar en unos segundos.", "survey-submit");
+    }
+    step = "verificar los encabezados";
     const maxColumns = sheet.getMaxColumns();
     const currentHeaders = sheet.getLastRow()
       ? sheet.getRange(1, 1, 1, Math.min(maxColumns, headers.length)).getDisplayValues()[0] : [];
@@ -400,20 +459,36 @@ function saveTerrainSurvey(parameters) {
     } else if (!sameHeaders(currentHeaders, headers)) {
       sheet.getRange(1, 11, 1, headers.length - 10).setValues([headers.slice(10)]);
     }
-    const row = sheet.getLastRow() + 1;
-    sheet.getRange(row, 7).setNumberFormat("@");
-    sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
-    sheet.getRange(row, 1, 1, headers.length).setValues([[
+    const record = [
       new Date(), safeSheetText(seller), safeSheetText(customer), company, service,
       payment, userSheetText_(contact), safeSheetText(address), Number(interest), safeSheetText(text("observacionesReclamos")),
       hasDebt, debtCI ? userSheetText_(debtCI) : "", debtAmount, city, latitude, longitude,
       safeSheetText(location.height), safeSheetText(location.crossStreet), safeSheetText(location.coordinates), supervisor
-    ]]);
+    ];
+    const lastRow = sheet.getLastRow();
+    step = "asignar IDs";
+    const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+    const id = assignExternalRecordIds_(sheet, rows, headers.length);
+    step = "buscar relevamientos duplicados";
+    if (rows.length && hasDuplicateExternalRecord_(rows, record, spreadsheet.getSpreadsheetTimeZone())) {
+      SpreadsheetApp.flush();
+      return submitResponse(false, "Registro ya cargado.", "survey-submit");
+    }
+    step = "preparar la fila";
+    const row = lastRow + 1;
+    const maxRows = sheet.getMaxRows();
+    if (row > maxRows) sheet.insertRowsAfter(maxRows, row - maxRows);
+    sheet.getRange(row, 7).setNumberFormat("@");
+    sheet.getRange(row, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
     sheet.getRange(row, 6).setNumberFormat("#,##0");
     sheet.getRange(row, 13).setNumberFormat("#,##0");
     SpreadsheetApp.flush();
-    return submitResponse(true, "Relevamiento registrado correctamente.", "survey-submit");
+    step = "escribir el registro";
+    sheet.getRange(row, 1, 1, headers.length).setValues([[...record, id]]);
+    SpreadsheetApp.flush();
+    return submitResponse(true, "Relevamiento registrado correctamente. ID: " + id + ".", "survey-submit");
   } catch (error) {
+    console.error("Error al " + step + " en Relevamientos.");
     console.error(error);
     return submitResponse(false, "No se pudo guardar el relevamiento. Revisá la configuración y el acceso a la planilla.", "survey-submit");
   } finally {
