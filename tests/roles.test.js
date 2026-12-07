@@ -5,8 +5,12 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "auth.js"), "utf8");
 
+const home = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const menuScript = [...home.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .find(([, script]) => script.includes("const requestedModule"))[1].split("(function () {")[0];
+
 for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Externos", "Full"]) {
-  for (const page of ["Usuarios.html", "Consulta.html", "Relevamientos.html"]) {
+  for (const page of ["Usuarios.html", "Consulta.html", "Relevamientos.html", "Auditoria.html"]) {
     const redirects = [];
     const window = { location: { pathname: "/" + page, replace: url => redirects.push(url) }, addEventListener() {}, setTimeout() {}, clearTimeout() {} };
     vm.runInNewContext(source, {
@@ -25,12 +29,25 @@ for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Exte
     assert.equal(window.edificioAuth.hasRole("Externos"), externals);
     const allowed = elevated || (buildings && page === "Consulta.html") || (externals && page === "Relevamientos.html");
     assert.equal(redirects.length, allowed ? 0 : 1, role + " access to " + page);
+    if (page === "Auditoria.html") {
+      const [, menu, requiredRole] = home.match(/href="Auditoria\.html" data-menu="([^"]+)" data-required-role="([^"]+)"/);
+      const option = { dataset: { menu, requiredRole }, hidden: true };
+      vm.runInNewContext(menuScript, {
+        URLSearchParams,
+        window: { location: { search: "?modulo=edificios" } },
+        edificioAuth: { ...window.edificioAuth, addTitleIcon() {} },
+        document: {
+          addEventListener: (_, ready) => ready(),
+          querySelectorAll: () => [option],
+          body: { classList: { toggle() {} } },
+          getElementById: () => ({})
+        }
+      });
+      assert.equal(option.hidden, !elevated, role + " visibility of the Auditoría shortcut");
+    }
   }
 }
 
-const home = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const menuScript = [...home.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .find(([, script]) => script.includes("const requestedModule"))[1].split("(function () {")[0];
 for (const [search, expected] of [
   ["", ["Edificios", "Externos"]],
   ["?modulo=edificios", ["Consulta / Visita", "Edificio Nuevo"]],

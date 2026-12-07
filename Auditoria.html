@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111111">
   <title>Auditoría</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <script src="auth.js?v=20261207-appscript-seguimiento"></script>
+  <script src="auth.js?v=20261207-appscript-auditoria"></script>
   <style>
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -14,7 +14,7 @@
     main { max-width: 760px; padding: 24px; }
     h1 { margin: 0 0 20px; font-size: 24px; }
     .audit-options { display: grid; gap: 12px; padding: 20px; border: 1px solid #3c3c3c; border-radius: 14px; background: #1b1b1b; }
-    .audit-options select, .audit-options button {
+    .audit-options input:is([type="search"], [type="number"], [readonly]), .audit-options select, .audit-options textarea, .audit-options button, .audit-options .button {
       min-height: 44px;
       padding: 10px 12px;
       border: 1px solid #777;
@@ -23,11 +23,97 @@
       color: #f5f5f5;
       font: inherit;
     }
-    .audit-options select { width: 100%; }
-    .audit-options :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-    #audit-sellers-status { margin: 0; color: #ccc; }
-    #audit-sellers-status:empty { display: none; }
+    .audit-options input:is([type="search"], [type="number"], [readonly]), .audit-options select, .audit-options textarea { width: 100%; min-width: 0; }
+    .audit-options input[readonly], .audit-options select:enabled:valid {
+      background: #d72d32;
+      border-color: #d72d32;
+      color: #fff;
+    }
+    .audit-options select option { background: #292929; color: #f5f5f5; }
+    .audit-options #audit-building-query[data-selected] { background: #d72d32; border-color: #d72d32; color: #fff; }
+    .audit-options textarea { min-height: 100px; resize: vertical; }
+    .audit-options h2 { margin: 8px 0 0; font-size: 20px; }
     .audit-options button { justify-self: start; cursor: pointer; }
+    .audit-options button:disabled { opacity: .55; cursor: default; }
+    .audit-options .audit-submit { background: #d4af37; border-color: #d4af37; color: #18130a; }
+    .audit-options #audit-submit-mobile { display: none; width: 100%; }
+    @media (max-width: 1023px) {
+      .audit-options #audit-submit-mobile { display: block; }
+      .audit-options #audit-submit { display: none; }
+    }
+    .audit-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .audit-search button { justify-self: stretch; }
+    .audit-building-results { display: grid; gap: 6px; max-height: 16rem; overflow-y: auto; list-style: none; padding: 4px; margin: -4px; }
+    .audit-building-results button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+    .audit-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .audit-counts label { display: grid; gap: 6px; min-width: 0; }
+    .audit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .audit-actions > .button, .audit-actions > button {
+      display: grid;
+      place-content: center;
+      justify-self: stretch;
+      text-align: center;
+      text-decoration: none;
+    }
+    .audit-options #audit-menu { background: #666; }
+    .audit-options #audit-menu:hover { background: #777; }
+    .audit-options #audit-clear { background: #1769c2; }
+    .audit-options #audit-clear:hover { background: #207bdc; }
+    .site-footer {
+      color: #bbb;
+      font-size: calc(13px - var(--desktop-font-reduction, 0px));
+      line-height: 1.5;
+      margin-top: auto;
+      padding-top: 28px;
+      text-align: center;
+      width: 100%;
+    }
+    #registration-success {
+      transform: scale(0.75);
+      background: #176b35;
+      border: 1px solid #55b879;
+      border-radius: 0.875rem;
+      box-shadow: 0 0.5rem 2rem #0009;
+      color: #fff;
+      width: min(24rem, calc(100vw - 2rem));
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+    }
+    #registration-success::backdrop { background: #0008; }
+    #registration-success svg { display: block; margin: 0 auto; }
+    #registration-success h2 { font-size: calc(1.5rem - var(--desktop-font-reduction, 0px)); font-weight: 600; margin: 1rem 0 0; }
+    .audit-options :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    #audit-status, #audit-building-status { margin: 0; color: #ccc; }
+    #audit-status:empty, #audit-building-status:empty { display: none; }
+    .audit-rating { margin: 0; min-width: 0; border: 1px solid #555; border-radius: 8px; padding: 12px; }
+    .audit-rating legend { padding: 0 5px; }
+    .rating-scale {
+      display: grid;
+      grid-template: "low choices high" / auto minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 12px;
+    }
+    .rating-choices { grid-area: choices; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .rating-choices label { display: grid; justify-items: center; gap: 4px; padding: 4px 0; cursor: pointer; }
+    .rating-choices input {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      border: 2px solid #d72d32;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .rating-choices input:checked { background: #d72d32; box-shadow: inset 0 0 0 3px #1b1b1b; }
+    @media (forced-colors: active) {
+      .rating-choices input { appearance: auto; }
+    }
+    .rating-low, .rating-high { color: #ccc; font-size: .875rem; padding-bottom: 5px; }
+    .rating-low { grid-area: low; }
+    .rating-high { grid-area: high; text-align: right; }
+    @media (max-width: 560px) {
+      .rating-scale { grid-template: "choices choices" "low high" / 1fr 1fr; gap: 4px; }
+    }
     #loader {
       position: fixed;
       inset: 0;
@@ -59,19 +145,154 @@
   </div>
   <main>
     <h1>Auditoría</h1>
-    <div class="audit-options">
-      <label for="audit-sellers">Vendedores</label>
-      <select id="audit-sellers" aria-describedby="audit-sellers-status" disabled>
+    <form id="audit-form" class="audit-options" method="post" target="audit-response">
+      <input type="hidden" name="action" value="registrarAuditoria">
+      <input id="audit-request-id" type="hidden" name="solicitud">
+      <button id="audit-submit-mobile" class="audit-submit" type="submit" disabled>Guardar auditoría</button>
+
+      <label for="audit-supervisor">Supervisor</label>
+      <input id="audit-supervisor" type="text" readonly>
+
+      <label for="audit-sellers">Vendedor</label>
+      <select id="audit-sellers" name="vendedor" required disabled>
         <option value="">Cargando vendedores…</option>
       </select>
-      <p id="audit-sellers-status" role="status"></p>
       <button id="audit-sellers-retry" type="button" hidden>Reintentar</button>
-    </div>
-    <iframe name="audit-sellers-response" title="Respuesta de vendedores" hidden></iframe>
-    <form id="audit-sellers-form" method="post" target="audit-sellers-response" hidden>
+
+      <label for="audit-building-query">Edificio</label>
+      <div class="audit-search">
+        <input id="audit-building-query" type="search" placeholder="Buscar por nombre de edificio" aria-describedby="audit-building-status" aria-controls="audit-building-results" enterkeyhint="search" required>
+        <button id="audit-building-search" type="button">Buscar</button>
+      </div>
+      <input id="audit-building-id" type="hidden" name="idEdificio">
+      <p id="audit-building-status" role="status"></p>
+      <ul id="audit-building-results" class="audit-building-results" aria-label="Resultados de edificios" hidden></ul>
+      <div class="audit-counts">
+        <label>Torres <input type="number" name="torres" min="0" step="1" inputmode="numeric"></label>
+        <label>Pisos <input type="number" name="pisos" min="0" step="1" inputmode="numeric"></label>
+        <label>Deptos <input type="number" name="deptos" min="0" step="1" inputmode="numeric"></label>
+      </div>
+
+      <h2>Abordaje</h2>
+      <fieldset class="audit-rating" aria-describedby="rating-low rating-high">
+        <legend>Calificación</legend>
+        <div class="rating-scale">
+          <span id="rating-low" class="rating-low">Muy bajo</span>
+          <div class="rating-choices">
+            <label>1<input type="radio" name="calificacion" value="1" required></label>
+            <label>2<input type="radio" name="calificacion" value="2"></label>
+            <label>3<input type="radio" name="calificacion" value="3"></label>
+            <label>4<input type="radio" name="calificacion" value="4"></label>
+            <label>5<input type="radio" name="calificacion" value="5"></label>
+          </div>
+          <span id="rating-high" class="rating-high">Muy bien</span>
+        </div>
+      </fieldset>
+
+      <label for="audit-observations">Observaciones</label>
+      <textarea id="audit-observations" name="observaciones" rows="4"></textarea>
+
+      <h2>Negociación</h2>
+      <fieldset class="audit-rating" aria-describedby="rating-low-negociacion rating-high-negociacion">
+        <legend>Calificación</legend>
+        <div class="rating-scale">
+          <span id="rating-low-negociacion" class="rating-low">Muy bajo</span>
+          <div class="rating-choices">
+            <label>1<input type="radio" name="calificacionNegociacion" value="1" required></label>
+            <label>2<input type="radio" name="calificacionNegociacion" value="2"></label>
+            <label>3<input type="radio" name="calificacionNegociacion" value="3"></label>
+            <label>4<input type="radio" name="calificacionNegociacion" value="4"></label>
+            <label>5<input type="radio" name="calificacionNegociacion" value="5"></label>
+          </div>
+          <span id="rating-high-negociacion" class="rating-high">Muy bien</span>
+        </div>
+      </fieldset>
+
+      <label for="audit-observations-negociacion">Observaciones</label>
+      <textarea id="audit-observations-negociacion" name="observacionesNegociacion" rows="4"></textarea>
+
+      <h2>Cierre</h2>
+      <fieldset class="audit-rating" aria-describedby="rating-low-cierre rating-high-cierre">
+        <legend>Calificación</legend>
+        <div class="rating-scale">
+          <span id="rating-low-cierre" class="rating-low">Muy bajo</span>
+          <div class="rating-choices">
+            <label>1<input type="radio" name="calificacionCierre" value="1" required></label>
+            <label>2<input type="radio" name="calificacionCierre" value="2"></label>
+            <label>3<input type="radio" name="calificacionCierre" value="3"></label>
+            <label>4<input type="radio" name="calificacionCierre" value="4"></label>
+            <label>5<input type="radio" name="calificacionCierre" value="5"></label>
+          </div>
+          <span id="rating-high-cierre" class="rating-high">Muy bien</span>
+        </div>
+      </fieldset>
+
+      <label for="audit-observations-cierre">Observaciones</label>
+      <textarea id="audit-observations-cierre" name="observacionesCierre" rows="4"></textarea>
+
+      <h2>Seguimiento</h2>
+      <fieldset class="audit-rating" aria-describedby="rating-low-seguimiento rating-high-seguimiento">
+        <legend>Calificación</legend>
+        <div class="rating-scale">
+          <span id="rating-low-seguimiento" class="rating-low">Muy bajo</span>
+          <div class="rating-choices">
+            <label>1<input type="radio" name="calificacionSeguimiento" value="1" required></label>
+            <label>2<input type="radio" name="calificacionSeguimiento" value="2"></label>
+            <label>3<input type="radio" name="calificacionSeguimiento" value="3"></label>
+            <label>4<input type="radio" name="calificacionSeguimiento" value="4"></label>
+            <label>5<input type="radio" name="calificacionSeguimiento" value="5"></label>
+          </div>
+          <span id="rating-high-seguimiento" class="rating-high">Muy bien</span>
+        </div>
+      </fieldset>
+
+      <label for="audit-observations-seguimiento">Observaciones</label>
+      <textarea id="audit-observations-seguimiento" name="observacionesSeguimiento" rows="4"></textarea>
+
+      <h2>Planificación Acciones Comerciales</h2>
+      <fieldset class="audit-rating" aria-describedby="rating-low-planificacion rating-high-planificacion">
+        <legend>Calificación</legend>
+        <div class="rating-scale">
+          <span id="rating-low-planificacion" class="rating-low">Muy bajo</span>
+          <div class="rating-choices">
+            <label>1<input type="radio" name="calificacionPlanificacion" value="1" required></label>
+            <label>2<input type="radio" name="calificacionPlanificacion" value="2"></label>
+            <label>3<input type="radio" name="calificacionPlanificacion" value="3"></label>
+            <label>4<input type="radio" name="calificacionPlanificacion" value="4"></label>
+            <label>5<input type="radio" name="calificacionPlanificacion" value="5"></label>
+          </div>
+          <span id="rating-high-planificacion" class="rating-high">Muy bien</span>
+        </div>
+      </fieldset>
+
+      <label for="audit-observations-planificacion">Observaciones</label>
+      <textarea id="audit-observations-planificacion" name="observacionesPlanificacion" rows="4"></textarea>
+
+      <button id="audit-submit" class="audit-submit" type="submit" disabled>Guardar auditoría</button>
+      <div class="audit-actions">
+        <a id="audit-menu" class="button" href="index.html?modulo=edificios">Menu</a>
+        <button id="audit-clear" type="reset">Borrar formulario</button>
+      </div>
+      <p id="audit-status" role="status"></p>
+    </form>
+    <dialog id="registration-success" aria-labelledby="registration-success-title">
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
+      <h2 id="registration-success-title">Carga exitosa</h2>
+    </dialog>
+    <iframe name="audit-response" title="Respuesta de Auditoría" hidden></iframe>
+    <form id="audit-sellers-form" method="post" target="audit-response" hidden>
       <input type="hidden" name="action" value="obtenerVendedores">
       <input type="hidden" name="rolVendedor" value="Edificios">
     </form>
+    <iframe name="audit-building-response" title="Resultados de búsqueda de edificios" hidden></iframe>
+    <form id="audit-building-form" method="post" target="audit-building-response" hidden>
+      <input type="hidden" name="action" value="buscarEdificios">
+      <input type="hidden" name="criterio" value="nombre">
+      <input type="hidden" name="busqueda">
+    </form>
+    <footer class="site-footer">
+      <p class="copyright">© MovilGroup 2026. Todos los derechos reservados.</p>
+    </footer>
   </main>
   <script>
     (function () {
@@ -81,60 +302,235 @@
       const loader = document.getElementById("loader");
       const content = document.querySelector("main");
       const select = document.getElementById("audit-sellers");
-      const status = document.getElementById("audit-sellers-status");
+      const status = document.getElementById("audit-status");
       const retry = document.getElementById("audit-sellers-retry");
-      const form = document.getElementById("audit-sellers-form");
-      const frame = document.querySelector('iframe[name="audit-sellers-response"]');
+      const submitButtons = document.querySelectorAll(".audit-submit");
+      const sellerForm = document.getElementById("audit-sellers-form");
+      const auditForm = document.getElementById("audit-form");
+      const buildingForm = document.getElementById("audit-building-form");
+      const buildingQuery = document.getElementById("audit-building-query");
+      const buildingId = document.getElementById("audit-building-id");
+      const buildingResults = document.getElementById("audit-building-results");
+      const buildingStatus = document.getElementById("audit-building-status");
+      const countFields = ["torres", "pisos", "deptos"].map(function (name) {
+        return auditForm.elements.namedItem(name);
+      });
+      const requestId = document.getElementById("audit-request-id");
+      const successDialog = document.getElementById("registration-success");
+      const frame = document.querySelector('iframe[name="audit-response"]');
+      let buildingFrame = document.querySelector('iframe[name="audit-building-response"]');
+      let buildingDebounce;
+      let buildingResponseTimeout;
+      let buildingSearch;
+      let pending = "";
       let responseTimeout;
-      let loading = false;
-      form.action = auth.endpoint;
+      let submittedValues = "";
 
-      function stopLoading(message) {
-        loading = false;
+      const session = auth.session();
+      if (!session) { auth.requireLogin(); return; }
+      document.getElementById("audit-supervisor").defaultValue = session.nombre || session.usuario;
+      sellerForm.action = auditForm.action = buildingForm.action = auth.endpoint;
+
+      function finishRequest(message) {
+        pending = "";
         window.clearTimeout(responseTimeout);
         loader.hidden = true;
         content.inert = false;
         select.removeAttribute("aria-busy");
+        submitButtons.forEach(function (button) { button.disabled = select.disabled; });
         status.textContent = message;
       }
 
-      function showError(message) {
+      function showSellerError(message) {
         select.replaceChildren(new Option("Vendedores no disponibles", ""));
-        stopLoading(message);
+        finishRequest(message);
         retry.hidden = false;
       }
 
-      function loadSellers() {
-        if (!auth.authorizeForm(form)) return;
-        loading = true;
+      function send(request, type, label, timeout, onTimeout) {
+        if (!auth.authorizeForm(request)) return;
+        pending = type;
+        loader.setAttribute("aria-label", label);
         loader.hidden = false;
         content.inert = true;
+        submitButtons.forEach(function (button) { button.disabled = true; });
+        status.textContent = "";
+        responseTimeout = window.setTimeout(onTimeout, timeout);
+        request.submit();
+      }
+
+      function loadSellers() {
         retry.hidden = true;
         select.disabled = true;
         select.setAttribute("aria-busy", "true");
         select.replaceChildren(new Option("Cargando vendedores…", ""));
-        status.textContent = "";
-        responseTimeout = window.setTimeout(function () {
-          showError("No llegó respuesta al cargar los vendedores.");
-        }, 20000);
-        form.submit();
+        send(sellerForm, "edificio-sellers", "Cargando vendedores", 20000, function () {
+          showSellerError("No llegó respuesta al cargar los vendedores.");
+        });
       }
 
+      function hideBuildingResults() {
+        buildingResults.replaceChildren();
+        buildingResults.hidden = true;
+        buildingStatus.textContent = "";
+      }
+
+      function selectBuilding(building) {
+        buildingId.value = String(building.id);
+        buildingQuery.value = building.nombre;
+        buildingQuery.setAttribute("data-selected", "");
+        buildingQuery.setCustomValidity("");
+        countFields.forEach(function (field) { field.value = building[field.name] || ""; });
+        hideBuildingResults();
+        buildingQuery.focus();
+      }
+
+      function cancelBuildingSearch() {
+        window.clearTimeout(buildingDebounce);
+        window.clearTimeout(buildingResponseTimeout);
+        buildingSearch = null;
+      }
+
+      function clearBuildingSelection() {
+        cancelBuildingSearch();
+        buildingId.value = "";
+        buildingQuery.removeAttribute("data-selected");
+        buildingQuery.setCustomValidity("");
+        countFields.forEach(function (field) { field.value = ""; });
+        hideBuildingResults();
+      }
+
+      function searchBuildings(manual) {
+        if (pending) return;
+        const query = buildingQuery.value.trim();
+        clearBuildingSelection();
+        if (!query) {
+          if (manual) {
+            buildingStatus.textContent = "Ingresá el nombre del edificio.";
+            buildingQuery.focus();
+          }
+          return;
+        }
+        if (!auth.authorizeForm(buildingForm)) return;
+
+        // A fresh frame prevents a late response from a previous query replacing current results.
+        const nextFrame = buildingFrame.cloneNode(false);
+        buildingFrame.replaceWith(nextFrame);
+        buildingFrame = nextFrame;
+        buildingSearch = { manual: manual };
+        buildingForm.elements.namedItem("busqueda").value = query;
+        buildingStatus.textContent = "Buscando edificios…";
+        buildingResponseTimeout = window.setTimeout(function () {
+          cancelBuildingSearch();
+          buildingStatus.textContent = "No llegó respuesta de la búsqueda. Volvé a intentar.";
+        }, 20000);
+        buildingForm.submit();
+      }
+
+      document.getElementById("audit-building-search").addEventListener("click", function () { searchBuildings(true); });
+      buildingQuery.addEventListener("input", function (event) {
+        clearBuildingSelection();
+        if (buildingQuery.value.trim() && !event.isComposing) {
+          buildingDebounce = window.setTimeout(function () { searchBuildings(false); }, 300);
+        }
+      });
+      buildingQuery.addEventListener("keydown", function (event) {
+        if (event.isComposing) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          searchBuildings(true);
+        } else if (event.key === "ArrowDown" && !buildingResults.hidden) {
+          event.preventDefault();
+          buildingResults.querySelector("button").focus();
+        }
+      });
+
+      auditForm.addEventListener("reset", function () {
+        clearBuildingSelection();
+        submittedValues = "";
+        requestId.value = "";
+        status.textContent = "";
+      });
+
+      successDialog.addEventListener("close", function () { select.focus(); });
+
+      auditForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (pending || select.disabled) return;
+        buildingQuery.setCustomValidity(buildingId.value ? "" : "Buscá y seleccioná un edificio.");
+        if (!auditForm.reportValidity()) return;
+        const data = new FormData(auditForm);
+        data.delete("solicitud");
+        data.delete("sessionToken");
+        const values = JSON.stringify(Array.from(data));
+        if (values !== submittedValues || !requestId.value) {
+          submittedValues = values;
+          requestId.value = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+            return byte.toString(16).padStart(2, "0");
+          }).join("");
+        }
+        send(auditForm, "audit-submit", "Guardando auditoría", 45000, function () {
+          finishRequest("No llegó la confirmación. Podés reintentar sin cambiar los datos.");
+        });
+      });
+
       window.addEventListener("message", function (event) {
-        if (!loading || !auth.fromFrame(event, frame) || !event.data) return;
         const data = event.data;
+        if (!data) return;
+        if (buildingSearch && auth.fromFrame(event, buildingFrame)) {
+          if (data.type === "auth-required") {
+            auth.requireLogin();
+            return;
+          }
+          if (!["consulta-search", "auth-forbidden"].includes(data.type)) return;
+          const manual = buildingSearch.manual;
+          cancelBuildingSearch();
+          const buildings = data.success && Array.isArray(data.results) ? data.results : [];
+          if (manual && buildings.length === 1) {
+            selectBuilding(buildings[0]);
+          } else if (buildings.length) {
+            buildingStatus.textContent = "Elegí un edificio de los resultados.";
+            buildings.forEach(function (building) {
+              const item = document.createElement("li");
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = building.direccion ? building.nombre + " — " + building.direccion : building.nombre;
+              button.addEventListener("click", function () { selectBuilding(building); });
+              item.append(button);
+              buildingResults.append(item);
+            });
+            buildingResults.hidden = false;
+            if (manual) buildingResults.querySelector("button").focus();
+          } else {
+            buildingStatus.textContent = data.message || "No se encontraron edificios.";
+          }
+          return;
+        }
+
+        if (!pending || !auth.fromFrame(event, frame)) return;
         if (data.type === "auth-required") {
-          stopLoading("");
+          finishRequest("");
           auth.requireLogin();
           return;
         }
-        if (!["edificio-sellers", "auth-forbidden"].includes(data.type)) return;
 
+        if (pending === "audit-submit") {
+          if (data.type !== pending || !data.record || data.record.requestId !== requestId.value) return;
+          finishRequest(data.success ? "" : data.message || "No se pudo confirmar el guardado.");
+          if (data.success) {
+            auditForm.reset();
+            successDialog.showModal();
+            window.setTimeout(function () { successDialog.close(); }, 2000);
+          }
+          return;
+        }
+
+        if (![pending, "auth-forbidden"].includes(data.type)) return;
         const sellers = new Set(Array.isArray(data.results) ? data.results
           .filter(function (seller) { return typeof seller === "string" && seller.trim(); })
           .map(function (seller) { return seller.trim(); }) : []);
         if (!data.success || !data.record || data.record.rolVendedor !== "Edificios" || !sellers.size) {
-          showError(!data.success && typeof data.message === "string"
+          showSellerError(!data.success && typeof data.message === "string"
             ? data.message : "No se encontraron vendedores de Edificios.");
           return;
         }
@@ -142,7 +538,7 @@
         select.replaceChildren(new Option("Seleccionar vendedor", ""));
         sellers.forEach(function (seller) { select.append(new Option(seller, seller)); });
         select.disabled = false;
-        stopLoading("");
+        finishRequest("");
       });
 
       retry.addEventListener("click", loadSellers);

@@ -12,7 +12,7 @@
   document.head.appendChild(desktopTypography);
   const key = "edificio-session-v1";
   let expirationTimer;
-  const endpoint = "https://script.google.com/macros/s/AKfycbyWSr-WXR3SNEEPwiWmp2D6IL0DAnLfPOJFfjhCdkHqTp5DgVbHNO7pP2UJLBPDwEEyRw/exec";
+  const endpoint = "https://script.google.com/macros/s/AKfycbwMb0wtPO6a0WD980KT6MxCMyxt5-HytSqaQNmdWLSDB1g6tpxdZzUso-wdptV3tQWklA/exec";
   const isLogin = /(?:^|\/)Login\.html$/i.test(window.location.pathname);
   const menuIcons = {
     comercial: "<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 16l4-4 3 3 3-4M14 11h3v3'/>",

@@ -1,5 +1,6 @@
 const SPREADSHEET_ID = "1HhSGfCj4GYk2plcvaT_GyVToeDVo8k9Z3bH-UM5jiJ0";
 const TARGET_SHEET_ID = 0;
+const AUDIT_SPREADSHEET_ID = "1tF7Vf-MC9KCiV0KZCpqchxUCm90g6RbAPf6fp0fbv2M";
 const TERRAIN_SPREADSHEET_ID = "1oOvlb4NRRQ0pd3bzyKk3_fAhv_8e571a6zWjTscYvBQ";
 const COMMERCIAL_SPREADSHEET_ID = "1vfCvK35Iw2qUOrnZGN2a5b56VqjY8goFBdwqCuB6yJU";
 const SHEET_NAME = "Ficha";
@@ -216,6 +217,9 @@ function doPost(event) {
   if (["listarUsuarios", "crearUsuario", "actualizarUsuario", "eliminarUsuario"].includes(parameters.action)) {
     return manageUsers(parameters);
   }
+  if (parameters.action === "registrarAuditoria") {
+    return saveBuildingAudit_(parameters, actor);
+  }
   if (parameters.action === "registrarRelevamiento") {
     return saveTerrainSurvey(parameters);
   }
@@ -237,6 +241,116 @@ function doPost(event) {
     return updateEdificio(parameters, actor);
   }
   return saveEdificioNuevo(parameters);
+}
+
+function saveBuildingAudit_(parameters, actor) {
+  const requestId = String(parameters.solicitud || "").trim();
+  function respond(success, message) {
+    return submitResponse(success, message, "audit-submit", [], { requestId: requestId });
+  }
+
+  if (!hasSupervisorRole_(actor.rol)) {
+    return respond(false, "Tu rol no tiene acceso a Auditoría.");
+  }
+
+  const supervisor = String(actor.nombre || "").trim() || String(actor.usuario || "").trim();
+  const seller = String(parameters.vendedor || "").trim();
+  const buildingId = String(parameters.idEdificio || "").trim();
+  const buildingCounts = ["torres", "pisos", "deptos"].map(function (key) {
+    const value = String(parameters[key] === undefined ? "" : parameters[key]).trim();
+    return value === "" ? "" : parseNonNegativeInteger(value);
+  });
+  const sections = [
+    ["", "ABORDAJE"],
+    ["Negociacion", "NEGOCIACIÓN"],
+    ["Cierre", "CIERRE"],
+    ["Seguimiento", "SEGUIMIENTO"],
+    ["Planificacion", "PLANIFICACIÓN ACCIONES COMERCIALES"]
+  ].map(function ([key, title]) {
+    return {
+      title: title,
+      rating: String(parameters["calificacion" + key] || "").trim(),
+      observations: String(parameters["observaciones" + key] || "").trim()
+    };
+  });
+
+  if (!supervisor || !seller || !/^[a-f0-9]{32}$/.test(requestId) ||
+      sections.some(function (section) { return !/^[1-5]$/.test(section.rating); })) {
+    return respond(false, "Seleccioná un vendedor y una calificación de 1 a 5 en cada sección.");
+  }
+
+  if (!buildingId || buildingCounts.includes(null)) {
+    return respond(false, "Seleccioná un edificio e ingresá números enteros no negativos para Torres, Pisos y Deptos.");
+  }
+
+  const additionalSections = sections.slice(1);
+  const baseHeaders = ["FECHA Y HORA", "SUPERVISOR", "VENDEDOR", "CALIFICACIÓN ABORDAJE", "OBSERVACIONES", "ID ENVÍO"];
+  const headers = baseHeaders.concat(additionalSections.flatMap(function (section) {
+    return ["CALIFICACIÓN " + section.title, "OBSERVACIONES " + section.title];
+  }), ["ID EDIFICIO", "EDIFICIO", "TORRES", "PISOS", "DEPTOS"]);
+  const lock = LockService.getScriptLock();
+  try {
+    if (!readSellers("Edificios").includes(seller)) {
+      return respond(false, "Seleccioná un vendedor de Edificios disponible.");
+    }
+    const buildingSheet = getBuildingReadSheet_(SpreadsheetApp.openById(SPREADSHEET_ID));
+    const buildingIndex = findBuildingRow(buildingSheet, buildingId);
+    if (buildingIndex === -1) return respond(false, "No se encontró el edificio seleccionado.");
+    const buildingName = buildingSheet.getRange(buildingIndex + 2, HEADERS.indexOf("NOMBRE EDIFICIO") + 1)
+      .getDisplayValue().trim();
+    if (!buildingName) return respond(false, "El edificio seleccionado no tiene un nombre registrado.");
+
+    if (!lock.tryLock(30000)) {
+      return respond(false, "La planilla está ocupada. Volvé a intentar en unos segundos.");
+    }
+
+    const spreadsheet = SpreadsheetApp.openById(AUDIT_SPREADSHEET_ID);
+    const sheet = spreadsheet.getSheetByName("Abordaje") || spreadsheet.insertSheet("Abordaje");
+    const maxColumns = sheet.getMaxColumns();
+    if (maxColumns < headers.length) sheet.insertColumnsAfter(maxColumns, headers.length - maxColumns);
+    const lastRow = sheet.getLastRow();
+    const headerRange = sheet.getRange(1, 1, 1, headers.length);
+    if (!lastRow) {
+      headerRange.setValues([headers]);
+    } else {
+      const existingHeaders = headerRange.getDisplayValues()[0];
+      const validBase = sameHeaders(existingHeaders.slice(0, baseHeaders.length), baseHeaders);
+      const validAdditional = existingHeaders.slice(baseHeaders.length).every(function (header, index) {
+        return !header || header === headers[baseHeaders.length + index];
+      });
+      if (!validBase || !validAdditional) throw new Error("Los encabezados de Auditoría no coinciden.");
+      if (!sameHeaders(existingHeaders, headers)) {
+        sheet.getRange(1, baseHeaders.length + 1, 1, headers.length - baseHeaders.length)
+          .setValues([headers.slice(baseHeaders.length)]);
+      }
+    }
+
+    const message = "Auditoría guardada correctamente.";
+    if (lastRow > 1 && sheet.getRange(2, baseHeaders.length, lastRow - 1, 1)
+      .createTextFinder(requestId).matchEntireCell(true).findNext()) {
+      return respond(true, message);
+    }
+
+    const nextRow = Math.max(2, lastRow + 1);
+    const maxRows = sheet.getMaxRows();
+    if (nextRow > maxRows) sheet.insertRowsAfter(maxRows, nextRow - maxRows);
+    sheet.getRange(nextRow, 1).setNumberFormat("dd/MM/yyyy HH:mm:ss");
+    sheet.getRange(nextRow, 1, 1, headers.length).setValues([[
+      new Date(), userSheetText_(supervisor), userSheetText_(seller), Number(sections[0].rating),
+      userSheetText_(sections[0].observations), userSheetText_(requestId),
+      ...additionalSections.flatMap(function (section) {
+        return [Number(section.rating), userSheetText_(section.observations)];
+      }),
+      userSheetText_(buildingId), userSheetText_(buildingName), ...buildingCounts
+    ]]);
+    SpreadsheetApp.flush();
+    return respond(true, message);
+  } catch (error) {
+    console.error(error);
+    return respond(false, "No se pudo guardar la auditoría. Revisá el acceso a la planilla.");
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
 }
 
 function externalSellerForRecord_(actor, parameters) {
