@@ -806,6 +806,10 @@ function hasSupervisorRole_(role) {
   return ["Supervisor", "Gerencia", "Backoffice"].includes(normalizeUserRole_(role));
 }
 
+function canManageUsers_(role) {
+  return ["Gerencia", "Backoffice"].includes(normalizeUserRole_(role));
+}
+
 function hasExternalRole_(role) {
   return ["Externos", "Full"].includes(normalizeUserRole_(role)) || hasSupervisorRole_(role);
 }
@@ -833,8 +837,8 @@ function manageUsers(parameters) {
     if (lock) lock.waitLock(30000);
     const actor = getAuthSession(parameters.sessionToken);
     if (!actor) return submitResponse(false, "Ingresá nuevamente.", "auth-required");
-    if (!hasSupervisorRole_(actor.rol)) {
-      return submitResponse(false, "Solo Supervisor, Gerencia y Backoffice pueden administrar usuarios.", "auth-forbidden");
+    if (!canManageUsers_(actor.rol)) {
+      return submitResponse(false, "Solo Gerencia y Backoffice pueden administrar usuarios.", "auth-forbidden");
     }
     const sheet = SpreadsheetApp.openById(SELLERS_SPREADSHEET_ID).getSheets().find(function (candidate) {
       return candidate.getSheetId() === SELLERS_SHEET_ID;
@@ -890,12 +894,12 @@ function manageUsers(parameters) {
         return submitResponse(false, "No se pudo identificar un único usuario. Actualizá la lista.", "users-admin");
       }
       const index = targets[0];
-      const otherSupervisors = rows.some(function (row, rowIndex) {
+      const otherAdministrators = rows.some(function (row, rowIndex) {
         return rowIndex !== index && isActiveUserRow_(row, headers) && row[userColumn].trim() && row[passwordColumn] &&
-          hasSupervisorRole_(row[roleColumn]);
+          canManageUsers_(row[roleColumn]);
       });
-      if (hasSupervisorRole_(rows[index][roleColumn]) && !otherSupervisors) {
-        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor, Gerencia o Backoffice.", "users-admin");
+      if (canManageUsers_(rows[index][roleColumn]) && !otherAdministrators) {
+        return submitResponse(false, "Debe quedar al menos un usuario activo con rol Gerencia o Backoffice.", "users-admin");
       }
       PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());
       let removedColumn = userDateColumn_(headers, "baja");
@@ -970,12 +974,12 @@ function manageUsers(parameters) {
           (previousRole || targetRow[roleColumn].trim())) {
         return submitResponse(false, "El rol cambió desde que abriste la lista. Actualizá la lista antes de guardar.", "users-admin");
       }
-      const otherSupervisors = rows.filter(function (row, rowIndex) {
+      const otherAdministrators = rows.some(function (row, rowIndex) {
         return rowIndex !== index && isActiveUserRow_(row, headers) && row[userColumn].trim() && row[passwordColumn] &&
-          hasSupervisorRole_(row[roleColumn]);
+          canManageUsers_(row[roleColumn]);
       });
-      if (hasSupervisorRole_(previousRole) && !hasSupervisorRole_(rol) && !otherSupervisors.length) {
-        return submitResponse(false, "Debe quedar al menos un usuario con rol Supervisor, Gerencia o Backoffice.", "users-admin");
+      if (canManageUsers_(previousRole) && !canManageUsers_(rol) && !otherAdministrators) {
+        return submitResponse(false, "Debe quedar al menos un usuario activo con rol Gerencia o Backoffice.", "users-admin");
       }
       if (rol !== previousRole || clave) {
         PropertiesService.getScriptProperties().setProperty(userAuthKey_(usuario), Utilities.getUuid());

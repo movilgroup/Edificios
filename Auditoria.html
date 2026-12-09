@@ -6,13 +6,32 @@
   <meta name="theme-color" content="#111111">
   <title>Auditoría</title>
   <link rel="icon" type="image/png" href="https://i.postimg.cc/0yX4db3M/logo-movil.png">
-  <script src="auth.js?v=20261207-appscript-supervisores"></script>
+  <script src="auth.js?v=20261209-appscript-usuarios"></script>
   <style>
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    body { margin: 0; background: #111; color: #f5f5f5; font-family: Arial, sans-serif; }
-    main { max-width: 760px; padding: 24px; }
-    h1 { margin: 0 0 20px; font-size: 24px; }
+    body {
+      margin: 0;
+      padding: clamp(1rem, 5vw, 2rem);
+      background: #111;
+      color: #f5f5f5;
+      font-family: Arial, sans-serif;
+    }
+    main { max-width: 760px; width: 100%; margin: 0 auto; }
+    .page-header { margin-bottom: 1.5rem; }
+    .page-header h1 { margin: 0; color: #ccc; font-size: 18px; font-weight: 400; text-align: center; }
+    @media (max-width: 36rem) {
+      body {
+        padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+          max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      }
+    }
+    @media (min-width: 1024px) {
+      body.desktop-page.has-supervisor-sidebar { padding: 24px 0 0 252px; }
+      main { max-width: 1280px; padding: 24px 20px 36px; }
+      .page-header h1 { color: #f5f5f5; font-size: calc(25px - var(--desktop-font-reduction, 0px)); font-weight: 700; text-align: left; }
+      .audit-options { width: 100%; max-width: 712px; margin-inline: auto; }
+    }
     .audit-options { display: grid; gap: 12px; padding: 20px; border: 1px solid #3c3c3c; border-radius: 14px; background: #1b1b1b; }
     .audit-options input:is([type="search"], [type="number"], [readonly]), .audit-options select, .audit-options textarea, .audit-options button, .audit-options .button {
       min-height: 44px;
@@ -142,7 +161,7 @@
     </div>
   </div>
   <main>
-    <h1>Auditoría</h1>
+    <header class="page-header"><h1>Auditoría</h1></header>
     <form id="audit-form" class="audit-options" method="post" target="audit-response">
       <input type="hidden" name="action" value="registrarAuditoria">
       <input id="audit-request-id" type="hidden" name="solicitud">

@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  if (!edificioAuth.hasRole("Supervisor")) return;
+  if (!edificioAuth.hasRole("AdministrarUsuarios")) return;
   const createForm = document.getElementById("create-user-form");
   const usernameInput = createForm.elements.usuario;
   const usernameError = document.getElementById("new-usuario-error");

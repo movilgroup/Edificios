@@ -22,19 +22,23 @@ for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Exte
       }
     });
     const elevated = ["supervisor", "gerencia", "backoffice"].includes(role.trim().toLowerCase());
+    const userAdmin = ["gerencia", "backoffice"].includes(role.trim().toLowerCase());
     assert.equal(window.edificioAuth.hasRole("Supervisor"), elevated);
+    assert.equal(window.edificioAuth.hasRole("AdministrarUsuarios"), userAdmin);
     const buildings = elevated || ["Edificios", "Full"].includes(role);
     const externals = elevated || ["Externos", "Full"].includes(role);
     assert.equal(window.edificioAuth.hasRole("Edificios"), buildings);
     assert.equal(window.edificioAuth.hasRole("Externos"), externals);
-    const allowed = elevated || (buildings && page === "Consulta.html") || (externals && page === "Relevamientos.html");
+    const allowed = page === "Usuarios.html" ? userAdmin :
+      elevated || (buildings && page === "Consulta.html") || (externals && page === "Relevamientos.html");
     assert.equal(redirects.length, allowed ? 0 : 1, role + " access to " + page);
-    if (page === "Auditoria.html") {
-      const [, menu, requiredRole] = home.match(/href="Auditoria\.html" data-menu="([^"]+)" data-required-role="([^"]+)"/);
+    if (["Auditoria.html", "Usuarios.html"].includes(page)) {
+      const [, , menu, requiredRole] = [...home.matchAll(/href="([^"]+)" data-menu="([^"]+)" data-required-role="([^"]+)"/g)]
+        .find(([, href]) => href === page);
       const option = { dataset: { menu, requiredRole }, hidden: true };
       vm.runInNewContext(menuScript, {
         URLSearchParams,
-        window: { location: { search: "?modulo=edificios" } },
+        window: { location: { search: page === "Auditoria.html" ? "?modulo=edificios" : "" } },
         edificioAuth: { ...window.edificioAuth, addTitleIcon() {} },
         document: {
           addEventListener: (_, ready) => ready(),
@@ -43,7 +47,7 @@ for (const role of ["Supervisor", " Gerencia ", "BACKOFFICE", "Edificios", "Exte
           getElementById: () => ({})
         }
       });
-      assert.equal(option.hidden, !elevated, role + " visibility of the Auditoría shortcut");
+      assert.equal(option.hidden, !allowed, role + " visibility of the " + page + " shortcut");
     }
   }
 }

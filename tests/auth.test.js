@@ -9,7 +9,7 @@ function runAuthTests(source, existingDateColumns) {
   let lockUnavailable = false;
   const rows = [
     ["Vendedor", "Supervisor", "Usuario", "Clave", "Rol", "Extra"],
-    ["Admin", "", "admin", "admin-test", "Supervisor", "=KEEP()"],
+    ["Admin", "", "admin", "admin-test", "Gerencia", "=KEEP()"],
     ["Edificio", "Admin", "edificio", "old-test", "Edificios", "=KEEP()"],
     ["Terreno", "Admin", "terreno", "terrain-test", "Terreno", "=KEEP()"]
   ];
@@ -145,12 +145,12 @@ function runAuthTests(source, existingDateColumns) {
   }
   assert(post({ action: "crearUsuario", usuario: "injected", clave: "x", rol: "Supervisor" }).type === "auth-required", "Anonymous creation blocked");
   const listed = adminPost({ action: "listarUsuarios" });
-  assert(listed.success && listed.results.length === 3, "Supervisor can list users");
+  assert(listed.success && listed.results.length === 3, "Gerencia can list users");
   assert(listed.results.every(user => user.fechaAlta === ""), "Legacy users have no invented registration date");
   assert(adminPost({ action: "listarUsuarios", estado: "inactivos" }).results.length === 0,
     "Inactive list starts empty when no user has been deactivated");
   assert(!JSON.stringify(listed).includes("admin-test") && !JSON.stringify(listed).includes("old-test") && !Object.hasOwn(listed.results[0], "clave"), "List never exposes passwords");
-  assert(adminPost({ action: "crearUsuario", usuario: "nUeVo", clave: "00123", rol: "Terreno", vendedor: "  péREZ   góMEZ, jUAN  cARLOS  " }).success, "Supervisor creates user");
+  assert(adminPost({ action: "crearUsuario", usuario: "nUeVo", clave: "00123", rol: "Terreno", vendedor: "  péREZ   góMEZ, jUAN  cARLOS  " }).success, "Gerencia creates user");
   assert(rows[4][2] === "NUEVO" && rows[4][0] === "Pérez Gómez, Juan Carlos", "Username saved uppercase and every surname and given name starts uppercase");
   assert(login("nuevo", "00123").record.usuario === "NUEVO", "Mixed case login resolves to stored username");
   const createdColumn = rows[0].indexOf("Fecha Alta");
@@ -177,8 +177,8 @@ function runAuthTests(source, existingDateColumns) {
     login("Añbcdefghijklmn", "'=00123").success, "Letters including ñ accepted with literal password");
   assert(!adminPost({ action: "actualizarUsuario", usuario: "missing", rol: "Terreno" }).success, "Unknown target rejected");
   before = writes;
-  assert(!adminPost({ action: "actualizarUsuario", usuario: "admin", rol: "Terreno" }).success && writes === before, "Last Supervisor cannot be demoted");
-  assert(!adminPost({ action: "eliminarUsuario", usuario: "admin" }).success && writes === before, "Last Supervisor cannot be deleted");
+  assert(!adminPost({ action: "actualizarUsuario", usuario: "admin", rol: "Supervisor" }).success && writes === before, "Last user administrator cannot be reassigned to Supervisor");
+  assert(!adminPost({ action: "eliminarUsuario", usuario: "admin" }).success && writes === before, "Last user administrator cannot be deleted");
   assert(!post({ action: "eliminarUsuario", usuario: "NUEVO" }).success && writes === before, "Anonymous deletion blocked");
   assert(!adminPost({ action: "eliminarUsuario", usuario: "missing" }).success && writes === before, "Unknown deletion target rejected without writes");
   assert(adminPost({ action: "actualizarUsuario", usuario: "edificio", rol: "Edificios", clave: "" }).success && rows[2][3] === "old-test", "Blank edit password preserves existing password");
@@ -192,13 +192,13 @@ function runAuthTests(source, existingDateColumns) {
   assert(api.getAuthSession(changedSession.token) === null, "Password change revokes existing sessions");
   assert(!login("edificio", "old-test").success && login("edificio", "00099").success, "Old password rejected and replacement accepted");
   assert(post({ action: "consulta", sessionToken: terrain }).type === "auth-forbidden", "Terreno cannot write building records");
-  assert(adminPost({ action: "crearUsuario", usuario: "ADMINDOS", clave: "second-admin", rol: "Supervisor" }).success, "Additional Supervisor can be created");
+  assert(adminPost({ action: "crearUsuario", usuario: "ADMINDOS", clave: "second-admin", rol: "Backoffice" }).success, "Additional user administrator can be created");
   assert(adminPost({ action: "listarUsuarios" }).results.find(user => user.usuario === "ADMINDOS").ultimoInicioSesion === "",
     "New users have no last login before their first successful login");
   const deletedSession = login("NUEVO", "00123").record.token;
   const lastLoginBeforeDelete = rows[4][lastLoginColumn];
   const rowCountBeforeDelete = rows.length;
-  assert(adminPost({ action: "eliminarUsuario", usuario: "NUEVO" }).success, "Supervisor can delete user");
+  assert(adminPost({ action: "eliminarUsuario", usuario: "NUEVO" }).success, "Gerencia can delete user");
   assert(!login("NUEVO", "00123").success && !api.getAuthSession(deletedSession), "Deactivation blocks login and revokes active sessions");
   assert(rows[4][lastLoginColumn] === lastLoginBeforeDelete,
     "Deactivation and rejected inactive login preserve the historical last login");
@@ -223,18 +223,27 @@ function runAuthTests(source, existingDateColumns) {
   before = writes;
   assert(!adminPost({ action: "crearUsuario", usuario: "NUEVO", clave: "replacement", rol: "Terreno" }).success &&
     writes === before && !api.getAuthSession(deletedSession), "Inactive username cannot be reused or restore old sessions");
-  assert(adminPost({ action: "crearUsuario", usuario: "ADMINTRES", clave: "third-admin", rol: "Supervisor" }).success, "Supervisor for self-deletion test created");
+  assert(adminPost({ action: "crearUsuario", usuario: "ADMINTRES", clave: "third-admin", rol: "Gerencia" }).success, "User administrator for self-deletion test created");
   const admin3 = login("ADMINTRES", "third-admin").record.token;
   const selfDelete = post({ action: "eliminarUsuario", usuario: "ADMINTRES", sessionToken: admin3 });
   assert(selfDelete.success && selfDelete.record.sessionInvalidated && !api.getAuthSession(admin3), "Self deletion invalidates own session");
-  const selfEdit = adminPost({ action: "actualizarUsuario", usuario: "admin", rol: "Terreno", rolAnterior: "Supervisor" });
+  const selfEdit = adminPost({ action: "actualizarUsuario", usuario: "admin", rol: "Terreno", rolAnterior: "Gerencia" });
   assert(selfEdit.success && selfEdit.record.sessionInvalidated && !api.getAuthSession(admin), "Self role change revokes own session");
   const admin2Token = login("ADMINDOS", "second-admin").record.token;
+  assert(post({ action: "crearUsuario", usuario: "SUPPRUEBA", clave: "supervisor-test", rol: "Supervisor", sessionToken: admin2Token }).success,
+    "Backoffice can create a Supervisor");
+  const supervisor = login("SUPPRUEBA", "supervisor-test").record.token;
+  assert(api.hasBuildingRole(supervisor), "Supervisor keeps building access");
+  for (const action of ["listarUsuarios", "crearUsuario", "actualizarUsuario", "eliminarUsuario"]) {
+    const writesBefore = writes;
+    assert(post({ action, sessionToken: supervisor, usuario: "edificio", rol: "Full", clave: "test" }).type === "auth-forbidden" &&
+      writes === writesBefore, "Supervisor cannot administer users: " + action);
+  }
   assert(!post({ action: "eliminarUsuario", usuario: "ADMINDOS", sessionToken: admin2Token }).success,
-    "Inactive Supervisor does not allow deleting the last active Supervisor");
-  assert(adminPost({ action: "listarUsuarios" }).type === "auth-required", "Demoted Supervisor cannot reuse old session");
+    "An active Supervisor does not allow deleting the last active user administrator");
+  assert(adminPost({ action: "listarUsuarios" }).type === "auth-required", "Demoted user administrator cannot reuse old session");
   assert(post({ action: "crearUsuario", usuario: "VENDEDORFULL", vendedor: "Vendedor Full", clave: "role-test", rol: "Full", sessionToken: admin2Token }).success,
-    "Supervisor can create a Full user");
+    "Backoffice can create a Full user");
   const fullSession = login("VENDEDORFULL", "role-test").record;
   assert(fullSession.rol === "Full" && fullSession.nombre === "Vendedor Full" && api.hasBuildingRole(fullSession.token),
     "Full login preserves the seller name and permits building operations");
@@ -245,9 +254,9 @@ function runAuthTests(source, existingDateColumns) {
       "Full appears among the sellers for " + rolVendedor);
   }
   assert(post({ action: "actualizarUsuario", usuario: "edificio", rol: "Full", rolAnterior: "Externos", sessionToken: admin2Token }).success,
-    "Supervisor can assign Full to an existing user");
+    "Backoffice can assign Full to an existing user");
   assert(post({ action: "actualizarUsuario", usuario: "edificio", rol: "Externos", rolAnterior: "Full", sessionToken: admin2Token }).success,
-    "Supervisor can change the role back from Full");
+    "Backoffice can change the role back from Full");
   for (const role of ["Gerencia", "Backoffice"]) {
     const usuario = role.toUpperCase();
     assert(post({ action: "crearUsuario", usuario, clave: "role-test", rol: role.toLowerCase(), sessionToken: admin2Token }).success,
@@ -266,7 +275,7 @@ function runAuthTests(source, existingDateColumns) {
   }
   const sessions = Array.from({ length: 30 }, (_, index) => {
     const usuario = "CUENTA" + String.fromCharCode(65 + Math.floor(index / 26), 65 + index % 26);
-    assert(post({ action: "crearUsuario", usuario, clave: "session-test", rol: "Supervisor", sessionToken: admin2Token }).success, "Create synthetic concurrent user " + usuario);
+    assert(post({ action: "crearUsuario", usuario, clave: "session-test", rol: "Gerencia", sessionToken: admin2Token }).success, "Create synthetic concurrent user " + usuario);
     return login(usuario, "session-test").record.token;
   });
   assert(new Set(sessions).size === 30 && sessions.every(token => api.getAuthSession(token)), "Thirty independent sessions remain active together");
