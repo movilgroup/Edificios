@@ -64,10 +64,12 @@ assert.match(supervisor.form.elements.busqueda.value, /^\d{4}-\d{2}-\d{2}$/);
 assert.equal(supervisor.dialog.open, false);
 supervisor.respond([{ nombre: "Edificio de prueba", direccion: "Calle 100" }], false);
 assert.equal(supervisor.dialog.open, false, "Untrusted messages cannot open the reminder");
-supervisor.respond([{ nombre: "Edificio de prueba", direccion: "Calle 100" }]);
+supervisor.respond([{ nombre: "Edificio de prueba", direccion: "Calle 100", vendedor: "Ana de prueba" }]);
 assert.equal(supervisor.dialog.open, true, "Supervisor sees today's scheduled visits");
 assert.equal(supervisor.list.children.length, 1);
 assert.equal(supervisor.list.children[0].children[0].textContent, "Edificio de prueba");
+assert.equal(supervisor.list.children[0].children[2].textContent, "Vendedor: Ana de prueba");
+assert.equal(supervisor.list.children[0].children[2].className, "today-visit-seller");
 assert.equal(supervisor.storage.get("edificio-visitas-inicio"), "test-token");
 
 const noVisits = setup("Supervisor");

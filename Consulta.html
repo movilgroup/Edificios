@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="auth.js?v=20261209-appscript-usuarios"></script>
+  <script src="auth.js?v=20261210-appscript-historial-visitas"></script>
   <link rel="stylesheet" href="edificios.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -175,6 +175,9 @@
       background: #e13a3f;
     }
 
+    #search-clear { background: #1769c2; }
+    #search-clear:hover { background: #207bdc; }
+
     #search-menu,
     #tracking-menu,
     #building-search-menu .button {
@@ -215,7 +218,7 @@
 
     #building-search-form .actions {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     #building-search-form[hidden],
@@ -266,6 +269,10 @@
       text-align: center;
       overflow-wrap: anywhere;
     }
+
+    .building-next-visit { border-top: 1px solid #383838; padding-top: 0.85rem; overflow-wrap: anywhere; }
+    .building-visits { border-top: 1px solid #383838; padding-top: 0.85rem; margin-bottom: 0.85rem; }
+    #search-results .building-visits ul { padding-left: 1.25rem; list-style: disc; overflow-wrap: anywhere; }
 
     .building-contacts {
       border-top: 1px solid #383838;
@@ -637,6 +644,7 @@
       <input type="hidden" name="action" value="buscarEdificios">
       <input id="search-criterion" name="criterio" type="hidden">
       <input id="search-value" name="busqueda" type="hidden">
+      <input type="hidden" name="incluirHistorialVisitas" value="si">
       <label for="search-query">
         <span id="search-label">Buscar</span>
       </label>
@@ -652,6 +660,7 @@
       </div>
       <div class="actions">
         <button id="search-submit" type="submit">Buscar</button>
+        <button id="search-clear" type="button">Borrar</button>
         <button id="search-menu" type="button">Menu</button>
       </div>
       <p id="search-status" role="status" aria-live="polite"></p>
@@ -757,7 +766,7 @@
     const GOOGLE_APPS_SCRIPT_URL = edificioAuth.endpoint;
     const buildingSearchMenu = document.getElementById("building-search-menu");
     const searchForm = document.getElementById("building-search-form");
-    const searchFrame = document.querySelector('iframe[name="search-response"]');
+    let searchFrame = document.querySelector('iframe[name="search-response"]');
     const searchCriterion = document.getElementById("search-criterion");
     const searchQuery = document.getElementById("search-query");
     const searchValue = document.getElementById("search-value");
@@ -768,6 +777,7 @@
     const searchResults = document.getElementById("search-results");
     const searchSubmitButton = document.getElementById("search-submit");
     const searchMenuButton = document.getElementById("search-menu");
+    const searchClearButton = document.getElementById("search-clear");
     const searchModeButtons = [
       document.getElementById("search-by-name"),
       document.getElementById("search-by-address"),
@@ -797,6 +807,7 @@
     const technicalSheetStatus = document.getElementById("technical-sheet-status");
     let responseTimeout;
     let searchResponseTimeout;
+    let searchPending = false;
     let technicalSheetResponseTimeout;
     let preserveStatusAfterReset = false;
     const directParameters = new URLSearchParams(window.location.search);
@@ -815,22 +826,27 @@
       return source === targetFrame.contentWindow;
     }
 
+    function clearBuildingSearch() {
+      searchQuery.value = "";
+      searchValue.value = "";
+      searchDatePicker.value = "";
+      searchQuery.setCustomValidity("");
+      searchStatus.textContent = "";
+      searchResults.replaceChildren();
+    }
+
     function openBuildingSearch(criterion, label) {
       buildingSearchMenu.hidden = true;
       searchCriterion.value = criterion;
       searchLabel.textContent = "Buscar por " + label.toLowerCase();
-      searchQuery.value = "";
+      clearBuildingSearch();
       const byDate = isDateSearch();
       searchQuery.type = byDate ? "text" : "search";
       searchQuery.placeholder = byDate ? "dd/mm/yyyy" : "";
       searchQuery.inputMode = byDate ? "numeric" : "search";
-      searchQuery.setCustomValidity("");
       searchCalendar.hidden = !byDate;
       searchDatePicker.hidden = !byDate;
-      searchDatePicker.value = "";
       searchQuery.parentElement.classList.toggle("has-calendar", byDate);
-      searchStatus.textContent = "";
-      searchResults.replaceChildren();
       searchForm.hidden = false;
       form.hidden = true;
       searchQuery.focus();
@@ -840,19 +856,19 @@
       buildingSearchMenu.hidden = false;
       if (window.edificioBuildings) window.edificioBuildings.loadIfNeeded();
       searchForm.hidden = true;
-      searchQuery.value = "";
-      searchStatus.textContent = "";
-      searchResults.replaceChildren();
+      clearBuildingSearch();
       form.reset();
     }
 
     function setSearchPending(isPending) {
+      searchPending = isPending;
       if (isPending) {
         window.pageLoader.showSearch();
       } else {
         window.pageLoader.hideSearch();
       }
       searchSubmitButton.disabled = isPending;
+      searchClearButton.disabled = isPending;
       searchMenuButton.disabled = isPending;
       searchModeButtons.forEach(function (button) {
         button.disabled = isPending;
@@ -1034,6 +1050,25 @@
         const stats = document.createElement("div");
         stats.className = "building-stats";
         stats.append(towers, floors, lots);
+        const visits = document.createElement("section");
+        visits.className = "building-visits";
+        const visitCount = document.createElement("p");
+        visitCount.textContent = "Cantidad de visitas: " + (building.cantidadVisitas ?? "—");
+        visits.append(visitCount);
+        const history = Array.isArray(building.historialVisitas) ? building.historialVisitas : [];
+        if (history.length) {
+          const dates = document.createElement("ul");
+          history.forEach(function (visit) {
+            const entry = document.createElement("li");
+            entry.textContent = visit;
+            dates.append(entry);
+          });
+          visits.append(dates);
+        } else {
+          const empty = document.createElement("p");
+          empty.textContent = "Sin fechas de visitas registradas.";
+          visits.append(empty);
+        }
         const contacts = document.createElement("section");
         contacts.className = "building-contacts";
         const contactsTitle = document.createElement("p");
@@ -1064,6 +1099,11 @@
         nextVisit.textContent = "Fecha próxima visita: " + (visitDate
           ? (/^\d{4}-\d{2}-\d{2}$/.test(visitDate) ? visitDate.split("-").reverse().join("/") : visitDate)
           : "Sin programar");
+        const registeredBy = document.createElement("p");
+        registeredBy.textContent = "Registrado: " + (building.vendedor || "Sin vendedor registrado");
+        const nextVisitDetails = document.createElement("div");
+        nextVisitDetails.className = "building-next-visit";
+        nextVisitDetails.append(nextVisit, registeredBy);
         const actions = document.createElement("div");
         actions.className = "actions";
 
@@ -1119,7 +1159,7 @@
         });
 
         actions.append(editButton, followUpButton, technicalSheetButton);
-        card.append(heading, address, stats, contacts, nextVisit, actions);
+        card.append(heading, address, stats, visits, contacts, nextVisitDetails, actions);
         item.append(card);
         list.append(item);
       });
@@ -1140,6 +1180,10 @@
       openBuildingSearch("fechaCarga", "fecha de carga");
     });
 
+    searchClearButton.addEventListener("click", function () {
+      clearBuildingSearch();
+      searchQuery.focus();
+    });
     searchMenuButton.addEventListener("click", returnToBuildingMenu);
     trackingMenuButton.addEventListener("click", function () {
       returnToBuildingMenu();
@@ -1166,6 +1210,10 @@
         return;
       }
 
+      if (!edificioAuth.authorizeForm(searchForm)) return;
+      const nextFrame = searchFrame.cloneNode();
+      searchFrame.replaceWith(nextFrame);
+      searchFrame = nextFrame;
       searchForm.action = GOOGLE_APPS_SCRIPT_URL;
       searchResults.replaceChildren();
       setSearchPending(true);
@@ -1174,7 +1222,6 @@
         setSearchPending(false);
         searchStatus.textContent = "No llegó respuesta de la búsqueda. Intentá nuevamente.";
       }, 20000);
-      if (!edificioAuth.authorizeForm(searchForm)) return;
       searchForm.submit();
     });
 
@@ -1301,7 +1348,7 @@
         return;
       }
 
-      if (isResponseFromFrame(event, searchFrame) &&
+      if (searchPending && isResponseFromFrame(event, searchFrame) &&
           event.data &&
           event.data.type === "consulta-search") {
         window.clearTimeout(searchResponseTimeout);

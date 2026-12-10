@@ -78,7 +78,10 @@
       name.textContent = building.nombre || "Edificio sin nombre";
       const address = document.createElement("p");
       address.textContent = building.direccion || "Sin dirección registrada";
-      item.append(name, address);
+      const seller = document.createElement("p");
+      seller.className = "today-visit-seller";
+      seller.textContent = "Vendedor: " + (building.vendedor || "Sin vendedor registrado");
+      item.append(name, address, seller);
       list.append(item);
     });
     if (isSupervisor && visits.length) dialog.showModal();

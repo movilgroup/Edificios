@@ -107,6 +107,8 @@ function runBuildingDashboardTests(source) {
   assert(byId.results[0].notaAutorizacion === "Si", "ID lookup preserves follow-up stages");
   assert(reads.filter(read => read.width === headers.length).every(read => read.row === 3 && read.count === 1), "ID lookup reads full details only for the matching row");
   assert(reads.length === 2, "ID lookup reads only the ID column and the selected row");
+  assert(request({ action: "buscarEdificios", criterio: "id", busqueda: "a" }).results[0].vendedor === "Vendedor de prueba",
+    "Building search returns the original seller");
   assert(request({ action: "buscarEdificios", criterio: "id", busqueda: "missing" }).results.length === 0, "Unknown ID returns no other buildings");
   assert(!request({ action: "buscarEdificios", criterio: "id", busqueda: "" }).success, "ID lookup requires an ID");
   assert(request({ action: "buscarEdificios", criterio: "id", busqueda: "b", sessionToken: "terreno" }).type === "auth-forbidden", "ID lookup preserves role checks");

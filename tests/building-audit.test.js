@@ -124,5 +124,26 @@ assert.equal(updated.notaAutorizacionModificadoPor, "supervisor-test", "The user
 assert.equal(updated.relevamientoTecnicaModificadoPor, "Nombre del vendedor", "An unchanged stage keeps the previous author");
 assert.equal(updated.instalacionCajaModificadoPor, "", "Unchanged historical stages do not get an invented author");
 assert.equal(building[column("CANT VISITAS")], 4);
+const searchWithVisits = { ...search, incluirHistorialVisitas: "si" };
+const withVisits = request(searchWithVisits).results[0];
+assert.equal(withVisits.cantidadVisitas, "4");
+assert.deepEqual(withVisits.historialVisitas, [
+  timestamp + " - supervisor-test",
+  timestamp + " - Nombre del vendedor",
+  timestamp + " - Nombre del vendedor",
+  timestamp + " - supervisor-test"
+], "Only changes that count as a visit are added, with the authenticated visitor");
+assert.equal(updated.historialVisitas, undefined, "Other clients do not receive the visit history");
+
+building[column("HISTORIAL DE VISITAS")] = "";
+building[editColumn] = "30/11/2026 09:00:00 \u2014 primer-usuario";
+building[followUpColumn] = "01/12/2026 08:00:00 \u2014 segundo-usuario";
+const previousVisits = request(searchWithVisits).results[0];
+assert.equal(previousVisits.cantidadVisitas, "4", "The legacy total remains intact");
+assert.deepEqual(previousVisits.historialVisitas, ["01/12/2026 08:00:00 - segundo-usuario", "30/11/2026 09:00:00 - primer-usuario"]);
+assert.equal(request({ ...edit, observacionesEdicion: "Another change" }).success, true);
+assert.deepEqual(request(searchWithVisits).results[0].historialVisitas, [
+  timestamp + " - supervisor-test", ...previousVisits.historialVisitas
+], "The first newly logged visit retains the two available legacy visits");
 assert.equal(hasLock, false);
 console.log("Building and follow-up last-modification checks passed.");
